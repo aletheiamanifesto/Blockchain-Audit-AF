@@ -4,21 +4,13 @@ from __future__ import annotations
 import json
 import re
 
+from ..knowledge import prompt_catalog
 from ..models import ContractSource, Hypothesis, Severity, StaticHint
 from .llm import LLM
 
-# Knowledge base compatta dei pattern. Estendere qui per coprire nuovi tipi.
-_VULN_CATALOG = """
-reentrancy, cross-function-reentrancy, read-only-reentrancy,
-access-control (funzioni privilegiate senza modifier, initialize ripetibile),
-oracle-manipulation (prezzo spot da AMM, flash-loan),
-delegatecall-storage-collision, arbitrary-external-call (approval draining),
-signature-replay (manca nonce/chainid/deadline, ecrecover==0, malleabilità),
-unchecked-return-value, tx-origin-auth, integer-cast-truncation,
-erc4626-inflation, rounding/precision, dos (unbounded loop, push-payment),
-weak-randomness, flash-loan-governance, forced-ether-invariant,
-fee-on-transfer/rebasing, abi-encodePacked-collision, msg-value-in-loop
-""".strip()
+# Il catalogo completo (static + dynamic + blockchain) e caricato dalla
+# knowledge base in knowledge/catalog.json. Estendere quel file per nuovi tipi.
+_VULN_CATALOG = prompt_catalog()
 
 _SYSTEM = """Sei un auditor senior di smart contract. Analizzi codice Solidity e
 produci IPOTESI di vulnerabilità, non conclusioni. Sei conciso e rigoroso: non

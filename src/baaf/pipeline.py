@@ -8,7 +8,7 @@ from .agents.poc import generate_poc
 from .agents.triage import triage
 from .executor import FoundryWorkspace
 from .models import ContractSource, Finding, Hypothesis, PoCResult, StaticHint
-from .static import run_slither
+from .static import run_patterns, run_slither, slither_available
 from .verifier import verify
 
 
@@ -31,10 +31,18 @@ def run_pipeline(
     """Esegue la pipeline completa. `on_event` riceve messaggi di avanzamento."""
     report = AuditReport(source=source)
 
-    # 2. analisi statica
-    on_event("Analisi statica (Slither)...")
-    report.hints = run_slither(source)
-    on_event(f"  → {len(report.hints)} hint statici")
+    # 2. analisi statica: Slither se disponibile, pattern regex sempre
+    on_event("Analisi statica...")
+    hints: list[StaticHint] = []
+    if slither_available():
+        hints += run_slither(source)
+        on_event(f"  → Slither: {len(hints)} hint")
+    else:
+        on_event("  → Slither non disponibile, uso i pattern regex")
+    pattern_hints = run_patterns(source)
+    hints += pattern_hints
+    on_event(f"  → pattern: {len(pattern_hints)} hint")
+    report.hints = hints
 
     if static_only:
         return report

@@ -24,8 +24,8 @@ reale. Questo elimina la maggior parte dei falsi positivi tipici degli LLM.
 
 ```
  1. COLLECTOR   → scarica sorgente verificato (Etherscan/Sourcify) + stato (RPC)
- 2. STATIC      → Slither riduce il rumore e assegna hint iniziali
- 3. TRIAGE      → agente LLM: ipotesi strutturate in JSON {tipo, funzione, riga}
+ 2. STATIC      → Slither + detector a pattern riducono il rumore
+ 3. TRIAGE      → agente LLM guidato dalla knowledge base (51 vulnerabilità)
  4. POC LOOP    → agente LLM scrive un test Foundry → esegue → legge l'errore →
                   corregge → ripete (max N tentativi)
  5. VERIFIER    → il test passa E l'invariante di profitto è rotta? sì = finding
@@ -65,12 +65,31 @@ baaf scan examples/vulnerable/Bank.sol
 baaf scan examples/vulnerable/Bank.sol --static-only
 ```
 
+## Copertura delle vulnerabilità
+
+La knowledge base ([`src/baaf/knowledge/catalog.json`](src/baaf/knowledge/catalog.json))
+copre **51 classi di vulnerabilità**, divise in:
+
+- **🔍 Statiche (27)** — rilevabili leggendo il codice: reentrancy, access control,
+  delegatecall/storage collision, firme (replay, malleabilità, ecrecover zero),
+  overflow/cast, encode-packed, selfdestruct esposto, proxy/upgrade, ecc.
+- **⚡ Dinamiche (20)** — richiedono esecuzione/stato/economia: manipolazione oracolo,
+  flash loan, MEV/sandwich, slippage, ERC4626 inflation, fee-on-transfer,
+  governance con flash loan, gas griefing, ecc.
+- **⛓️ Blockchain (4)** — infrastruttura: verifica messaggi bridge, replay cross-chain,
+  downtime sequencer L2, reorg/finalità.
+
+Elenco completo leggibile: [`docs/VULNERABILITIES.md`](docs/VULNERABILITIES.md)
+(rigenerabile con `python scripts/gen_vuln_doc.py`). Il catalogo guida sia i
+detector statici che l'agente di triage LLM.
+
 ## Stato del progetto
 
-MVP / scaffold didattico. I moduli deterministici (collector, static, executor,
-verifier) sono funzionanti; gli agenti LLM sono implementati ma vanno affinati
-per tipo di vulnerabilità. **Non trova 0-day in codice già auditato di
-produzione** — serve a imparare il ciclo e ad automatizzare il lavoro ripetitivo.
+MVP / scaffold didattico. I moduli deterministici (collector, static con Slither +
+pattern regex, executor, verifier) sono funzionanti e testati; gli agenti LLM sono
+implementati ma vanno affinati per tipo di vulnerabilità. **Non trova 0-day in
+codice già auditato di produzione** — serve a imparare il ciclo e ad automatizzare
+il lavoro ripetitivo.
 
 Vedi [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) per i dettagli e
 [`docs/EXISTING_TOOLS.md`](docs/EXISTING_TOOLS.md) per i progetti affini da cui
