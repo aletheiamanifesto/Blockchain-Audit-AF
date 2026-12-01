@@ -2,10 +2,10 @@
 
 Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non modificare a mano: modifica il JSON e rigenera.
 
-**Totale: 51 voci.** Classi: static (codice), dynamic (runtime/economia), blockchain (infrastruttura).
+**Totale: 98 voci.** Classi: static (codice), dynamic (runtime/economia), blockchain (infrastruttura).
 
 
-## 🔍 Statiche (rilevabili leggendo il codice) (27)
+## 🔍 Statiche (rilevabili leggendo il codice) (53)
 
 ### 🔴 Access control mancante su funzione privilegiata (`access-control-missing` · SWC-105)
 - **Severità:** critical
@@ -47,6 +47,29 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** chiama la funzione che fa selfdestruct da un indirizzo random
 - **Strategia PoC:** distruggi il contratto / congela fondi (caso Parity 2017)
 - **Correzione:** proteggere con onlyOwner; evitare selfdestruct
+
+### 🔴 Scrittura su storage arbitrario (`arbitrary-storage-write` · SWC-124)
+- **Severità:** critical
+- **Segnali statici:** indice/slot di storage controllato dall'utente in una scrittura
+- **Detector Slither:** controlled-array-length
+- **Verifica dinamica:** scrivi su uno slot che mappa a owner/variabili critiche
+- **Strategia PoC:** manipola la lunghezza di un array per sovrascrivere slot sensibili
+- **Correzione:** validare indici/slot; evitare assembly non necessario
+
+### 🔴 Mint non autorizzato o illimitato (`infinite-mint`)
+- **Severità:** critical
+- **Segnali statici:** funzione mint senza access control o senza cap
+- **Verifica dinamica:** chiama mint da indirizzo random / oltre il supply massimo
+- **Strategia PoC:** conia token infiniti e vendili (caso Cover/Paid Network)
+- **Correzione:** onlyMinter + cap; invarianti su totalSupply
+
+### 🔴 Implementazione UUPS non inizializzata (`uninitialized-uups-impl`)
+- **Severità:** critical
+- **Segnali statici:** implementazione UUPS senza _disableInitializers nel constructor
+- **Detector Slither:** unprotected-upgradeable
+- **Verifica dinamica:** inizializza l'implementazione, diventa admin e chiama upgradeToAndCall
+- **Strategia PoC:** selfdestruct dell'implementazione -> brick del proxy (caso Parity-like)
+- **Correzione:** _disableInitializers() nel constructor dell'implementazione
 
 ### 🟠 Autenticazione via tx.origin (`tx-origin-auth` · SWC-115)
 - **Severità:** high
@@ -116,6 +139,34 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Strategia PoC:** chi controlla l'upgrade puo sostituire la logica e rubare
 - **Correzione:** timelock + multisig, controllo layout (OZ Upgrades), UUPS con _authorizeUpgrade
 
+### 🟠 EIP-2612 permit: replay / deadline assente (`permit-issues` · SWC-121)
+- **Severità:** high
+- **Segnali statici:** permit() senza nonce/deadline corretti o senza fallback al fallimento
+- **Verifica dinamica:** riusa un permit o sfruttane il fallimento silenzioso (DoS via front-run del permit)
+- **Strategia PoC:** replay del permit o griefing che annulla il permit della vittima
+- **Correzione:** nonce+deadline EIP-712; try/catch sul permit
+
+### 🟠 Clash di selector nel proxy (`function-selector-clash`)
+- **Severità:** high
+- **Segnali statici:** funzioni del proxy con selector che collidono con l'implementazione
+- **Verifica dinamica:** una chiamata destinata all'impl viene intercettata dal proxy
+- **Strategia PoC:** dirottamento di funzione per collisione a 4 byte
+- **Correzione:** proxy trasparente (OZ) o Diamond con gestione selector
+
+### 🟠 Confusione storage/memory (`storage-memory-confusion`)
+- **Severità:** high
+- **Segnali statici:** struct/array in memory modificata attesa in storage (o viceversa)
+- **Verifica dinamica:** le modifiche non persistono o persistono inaspettatamente
+- **Strategia PoC:** logica che agisce su una copia invece che sullo stato
+- **Correzione:** dichiarare esplicitamente storage/memory; test
+
+### 🟠 Jump arbitrario via function type (`arbitrary-jump` · SWC-127)
+- **Severità:** high
+- **Segnali statici:** assegnazione di puntatori a funzione da dati non fidati
+- **Verifica dinamica:** forza un jump a un offset controllato
+- **Strategia PoC:** esecuzione di codice fuori flusso
+- **Correzione:** evitare function type da input; validare
+
 ### 🟡 Troncamento in cast esplicito (`integer-cast-truncation` · SWC-101)
 - **Severità:** medium
 - **Segnali statici:** uint128(x) / uint64(x) su valori potenzialmente grandi
@@ -175,6 +226,92 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Strategia PoC:** una singola chiave compromessa svuota il protocollo
 - **Correzione:** multisig + timelock, poteri minimi, ruoli separati
 
+### 🟡 ERC20 non standard (nessun valore di ritorno) (`weird-erc20-no-return`)
+- **Severità:** medium
+- **Segnali statici:** uso dell'interfaccia IERC20 con token come USDT che non ritorna bool
+- **Detector Slither:** unchecked-transfer
+- **Verifica dinamica:** chiama transfer su un token che non ritorna bool -> revert
+- **Strategia PoC:** integrazione che si rompe o si blocca con token non standard
+- **Correzione:** SafeERC20 di OpenZeppelin
+
+### 🟡 Decimali non standard assunti a 18 (`nonstandard-decimals`)
+- **Severità:** medium
+- **Segnali statici:** calcoli che assumono 18 decimali (es. USDC ha 6)
+- **Verifica dinamica:** usa un token a 6 decimali e osserva errori di scala
+- **Strategia PoC:** sotto/sovrastima di valore per scala errata
+- **Correzione:** leggere decimals() e normalizzare
+
+### 🟡 Mancanza di __gap negli upgradeable (`storage-gap-missing`)
+- **Severità:** medium
+- **Segnali statici:** contratto base upgradeable senza uint256[__gap]
+- **Verifica dinamica:** un upgrade che aggiunge variabili rompe il layout dei figli
+- **Strategia PoC:** corruzione di storage dopo un upgrade
+- **Correzione:** riservare __gap; usare OZ Upgrades che verifica il layout
+
+### 🟡 delete su struct con mapping inefficace (`delete-mapping-ineffective`)
+- **Severità:** medium
+- **Segnali statici:** delete di una struct che contiene un mapping
+- **Verifica dinamica:** il mapping interno resta popolato dopo il delete
+- **Strategia PoC:** stato 'cancellato' ancora leggibile/sfruttabile
+- **Correzione:** azzerare esplicitamente le chiavi del mapping
+
+### 🟡 Lunghezza array non validata (mismatch) (`unchecked-array-length`)
+- **Severità:** medium
+- **Segnali statici:** funzioni con piu array di input senza require di uguale lunghezza
+- **Verifica dinamica:** passa array di lunghezze diverse e osserva comportamenti errati
+- **Strategia PoC:** disallineamento tra indirizzi e importi
+- **Correzione:** require(a.length == b.length)
+
+### 🟡 Bit alti sporchi (assembly) (`dirty-high-order-bits`)
+- **Severità:** medium
+- **Segnali statici:** assembly che non pulisce i bit alti di tipi piccoli/address
+- **Verifica dinamica:** input con bit alti non nulli aggira i confronti
+- **Strategia PoC:** bypass di un check su address/uint piccoli
+- **Correzione:** pulire i bit (and con maschera); assembly memory-safe
+
+### 🟡 Assembly non memory-safe (`memory-safe-assembly`)
+- **Severità:** medium
+- **Segnali statici:** blocchi assembly che scrivono in memoria senza rispettare il modello
+- **Detector Slither:** assembly
+- **Verifica dinamica:** corruzione di memoria con ottimizzatore via-IR
+- **Strategia PoC:** comportamento indefinito sfruttabile
+- **Correzione:** annotare /// @solidity memory-safe-assembly e rispettarlo
+
+### 🟡 Ordine di ereditarieta errato (C3) (`incorrect-inheritance-order` · SWC-125)
+- **Severità:** medium
+- **Segnali statici:** ordine di ereditarieta che altera l'override atteso
+- **Verifica dinamica:** una funzione override chiama l'implementazione sbagliata
+- **Strategia PoC:** bypass di un controllo per linearizzazione errata
+- **Correzione:** ordinare le basi da piu generica a piu specifica
+
+### 🟡 Errore tipografico (es. =+ invece di +=) (`typographical-error` · SWC-129)
+- **Severità:** medium
+- **Segnali statici:** =+, =-, confronto == dove serve assegnazione
+- **Verifica dinamica:** la variabile non si accumula come previsto
+- **Strategia PoC:** contabilita errata sfruttabile
+- **Correzione:** review e linter
+
+### 🟡 Gas hardcoded nella call (`hardcoded-gas-call` · SWC-134)
+- **Severità:** medium
+- **Segnali statici:** transfer/send (2300 gas) o call{gas: N} fisso
+- **Verifica dinamica:** il destinatario con fallback costoso fa fallire il trasferimento
+- **Strategia PoC:** DoS su contratti con receive() non banale
+- **Correzione:** usare call senza limite di gas + check + nonReentrant
+
+### 🟡 Dati 'privati' memorizzati on-chain (`onchain-secret` · SWC-136)
+- **Severità:** medium
+- **Segnali statici:** variabili private usate come segreto (password, seed)
+- **Verifica dinamica:** leggi lo slot di storage: private non significa segreto
+- **Strategia PoC:** estrai il 'segreto' dallo storage pubblico
+- **Correzione:** non memorizzare segreti on-chain; commit-reveal/hash
+
+### 🟡 Mismatch di decimali dell'oracolo (`oracle-decimals-mismatch`)
+- **Severità:** medium
+- **Segnali statici:** prezzo oracolo usato senza normalizzare i decimali del feed
+- **Verifica dinamica:** feed a 8 decimali trattato come 18
+- **Strategia PoC:** valore del collaterale sotto/sovrastimato di ordini di grandezza
+- **Correzione:** leggere feed.decimals() e normalizzare
+
 ### 🟢 Costrutti deprecati/pericolosi (`deprecated-functions` · SWC-111)
 - **Severità:** low
 - **Segnali statici:** suicide, sha3, block.blockhash, var, throw, callcode
@@ -194,6 +331,27 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Strategia PoC:** logica che agisce sulla variabile sbagliata
 - **Correzione:** rinominare; evitare collisioni
 
+### 🟢 Carattere right-to-left override (`rtlo-override` · SWC-130)
+- **Severità:** low
+- **Segnali statici:** presenza del carattere U+202E nel sorgente
+- **Detector Slither:** rtlo
+- **Strategia PoC:** ordine di argomenti ingannevole alla lettura
+- **Correzione:** vietare caratteri di controllo nel sorgente
+
+### 🟢 Assert violato (invariante rotta) (`assert-violation` · SWC-110)
+- **Severità:** low
+- **Segnali statici:** assert usato per validare input invece di require
+- **Verifica dinamica:** input che viola l'assert (Panic) consumando gas
+- **Strategia PoC:** DoS/condizione inattesa
+- **Correzione:** require per input, assert solo per invarianti interne
+
+### 🟢 Dipendenza da tx.gasprice/gasleft (`gas-price-dependence`)
+- **Severità:** low
+- **Segnali statici:** logica basata su tx.gasprice o gasleft()
+- **Verifica dinamica:** manipola gas price/limit per alterare l'esito
+- **Strategia PoC:** gaming di rimborsi/ricompense legate al gas
+- **Correzione:** non legare la logica economica al gas
+
 ### ⚪ Pragma flottante (`floating-pragma` · SWC-103)
 - **Severità:** info
 - **Segnali statici:** pragma solidity ^0.8.0 invece di versione fissa
@@ -206,8 +364,35 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Detector Slither:** events-access, events-maths
 - **Correzione:** emettere eventi per monitorabilita
 
+### ⚪ Versione del compilatore obsoleta/buggata (`outdated-compiler` · SWC-102)
+- **Severità:** info
+- **Segnali statici:** pragma a versione con bug noti del compilatore
+- **Detector Slither:** solc-version
+- **Correzione:** usare una versione recente e stabile
 
-## ⚡ Dinamiche (richiedono esecuzione, stato, economia) (20)
+### ⚪ Require con condizione errata (`requirement-violation` · SWC-123)
+- **Severità:** info
+- **Segnali statici:** require su una condizione che non puo essere vera/falsa come atteso
+- **Verifica dinamica:** funzione sempre in revert o mai protetta
+- **Strategia PoC:** DoS o controllo assente
+- **Correzione:** verificare la logica delle condizioni
+
+### ⚪ Codice senza effetti (`code-no-effects` · SWC-135)
+- **Severità:** info
+- **Segnali statici:** espressioni/assegnazioni che non modificano lo stato previsto
+- **Verifica dinamica:** l'operazione attesa non avviene
+- **Strategia PoC:** logica di sicurezza di fatto assente
+- **Correzione:** review; test di comportamento
+
+### ⚪ Variabili/ritorni inutilizzati (`unused-variables` · SWC-131)
+- **Severità:** info
+- **Segnali statici:** variabili dichiarate e mai usate, return ignorati
+- **Detector Slither:** unused-state, unused-return
+- **Strategia PoC:** possibile segnale di logica incompleta
+- **Correzione:** rimuovere o usare; controllare i valori di ritorno
+
+
+## ⚡ Dinamiche (richiedono esecuzione, stato, economia) (37)
 
 ### 🔴 Reentrancy (single-function) (`reentrancy` · SWC-107)
 - **Severità:** critical
@@ -255,6 +440,13 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** fork; prendi in prestito token di governance per un blocco e vota
 - **Strategia PoC:** flash loan -> quorum -> proposta malevola (caso Beanstalk 2022)
 - **Correzione:** ERC20Votes/getPastVotes (snapshot) + timelock
+
+### 🔴 Prezzo LP / virtual_price manipolabile (`lp-token-price-manipulation`)
+- **Severità:** critical
+- **Segnali statici:** prezzo di un LP token da getReserves/get_virtual_price durante interazioni
+- **Verifica dinamica:** fork; manipola le reserve e leggi un prezzo LP falsato (anche read-only reentrancy)
+- **Strategia PoC:** gonfia il valore del collaterale LP e prendi in prestito in eccesso
+- **Correzione:** fair LP pricing (formula di Alpha), TWAP, check del lock
 
 ### 🟠 Read-only reentrancy (`read-only-reentrancy` · SWC-107)
 - **Severità:** high
@@ -307,6 +499,92 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Strategia PoC:** liquidazioni/prestiti su prezzo non aggiornato
 - **Correzione:** require(block.timestamp - updatedAt <= MAX_DELAY); price > 0
 
+### 🟠 Reentrancy cross-contract (`reentrancy-cross-contract` · SWC-107)
+- **Severità:** high
+- **Segnali statici:** stato condiviso tra piu contratti aggiornato dopo una external call
+- **Detector Slither:** reentrancy-eth
+- **Verifica dinamica:** rientra in un contratto B collegato mentre A e in stato intermedio
+- **Strategia PoC:** sfrutta l'inconsistenza di stato tra due contratti cooperanti
+- **Correzione:** guardia condivisa / lock a livello di sistema
+
+### 🟠 Reentrancy via hook ERC777 (tokensReceived) (`erc777-hook-reentrancy` · SWC-107)
+- **Severità:** high
+- **Segnali statici:** uso di token ERC777 con callback in un flusso non protetto
+- **Verifica dinamica:** il callback tokensReceived rientra prima dell'aggiornamento di stato
+- **Strategia PoC:** token ERC777 malevolo che rientra nel transfer (caso imBTC/Uniswap)
+- **Correzione:** nonReentrant; CEI; diffidare dei token con hook
+
+### 🟠 Reentrancy via onERC721Received (`erc721-safemint-reentrancy` · SWC-107)
+- **Severità:** high
+- **Segnali statici:** _safeMint/safeTransferFrom prima di aggiornare stato/contatori
+- **Verifica dinamica:** il receiver rientra nella mint durante onERC721Received
+- **Strategia PoC:** mint multipla oltre il limite per-utente durante il callback
+- **Correzione:** aggiornare stato prima di _safeMint; nonReentrant
+
+### 🟠 Redeem/withdraw senza copertura (`unbacked-redeem`)
+- **Severità:** high
+- **Segnali statici:** prelievo basato su contabilita che puo divergere dagli asset reali
+- **Verifica dinamica:** preleva piu di quanto depositato sfruttando errori di contabilita
+- **Strategia PoC:** estrai valore oltre la propria quota
+- **Correzione:** invarianti sum(shares) <= totalAssets; test di invarianza
+
+### 🟠 Donation attack (manipolazione balanceOf) (`donation-attack`)
+- **Severità:** high
+- **Segnali statici:** uso di token.balanceOf(this) come stato invece di contabilita interna
+- **Verifica dinamica:** invia token direttamente al contratto per alterare i calcoli
+- **Strategia PoC:** donazione che gonfia il valore di una share / rompe un'invariante
+- **Correzione:** contabilita interna; non fidarsi di balanceOf
+
+### 🟠 Manipolazione della prima liquidita (`first-liquidity-manipulation`)
+- **Severità:** high
+- **Segnali statici:** pool/vault appena creato con liquidita nulla o minima
+- **Verifica dinamica:** sii il primo fornitore e manipola il rapporto iniziale
+- **Strategia PoC:** imposta un rapporto estremo per danneggiare i depositanti successivi
+- **Correzione:** liquidita iniziale minima/bruciata, bootstrap controllato
+
+### 🟠 Oracolo su pool a bassa liquidita (`low-liquidity-oracle`)
+- **Severità:** high
+- **Segnali statici:** prezzo da un pool con poca liquidita / poco volume
+- **Verifica dinamica:** sposta il prezzo con capitale modesto (senza flash loan)
+- **Strategia PoC:** manipolazione economica di un oracolo sottile
+- **Correzione:** fonti multiple, soglie di liquidita minima, TWAP lunghi
+
+### 🟠 Errore nella logica di liquidazione (`liquidation-logic-error`)
+- **Severità:** high
+- **Segnali statici:** soglie/incentivi di liquidazione calcolati in modo errato
+- **Verifica dinamica:** posizione che non si puo liquidare o liquidabile ingiustamente
+- **Strategia PoC:** estrai valore dal bonus di liquidazione o blocca le liquidazioni
+- **Correzione:** test di invarianza sulla solvibilita; bonus limitati
+
+### 🟠 Token double-entry-point (`double-entry-token`)
+- **Severità:** high
+- **Segnali statici:** token con due indirizzi (proxy+legacy) in una whitelist/sweeper
+- **Verifica dinamica:** usa l'entry point alternativo per aggirare un check sul token
+- **Strategia PoC:** sweep/drain tramite il secondo indirizzo (caso TUSD/Compound)
+- **Correzione:** normalizzare gli indirizzi dei token; evitare sweeper generici
+
+### 🟠 Bypass del timelock (`timelock-bypass`)
+- **Severità:** high
+- **Segnali statici:** funzioni privilegiate che aggirano il timelock della governance
+- **Verifica dinamica:** esegui un'azione admin senza attendere il delay
+- **Strategia PoC:** percorso alternativo che non passa dal timelock
+- **Correzione:** far passare TUTTE le azioni critiche dal timelock
+
+### 🟠 Reentrancy nell'esecuzione di una proposta (`governance-proposal-reentrancy` · SWC-107)
+- **Severità:** high
+- **Segnali statici:** execute() che chiama target esterni senza guardia
+- **Detector Slither:** reentrancy-eth
+- **Verifica dinamica:** una proposta rientra per rieseguirsi o alterare lo stato di voto
+- **Strategia PoC:** doppia esecuzione o manipolazione durante l'execute
+- **Correzione:** nonReentrant; marcare la proposta eseguita prima della call
+
+### 🟠 Front-run dell'inizializzazione (`front-run-initialization` · SWC-114)
+- **Severità:** high
+- **Segnali statici:** deploy e initialize in transazioni separate
+- **Verifica dinamica:** un bot chiama initialize() tra il deploy e la init legittima
+- **Strategia PoC:** l'attaccante si inizializza come owner del contratto appena deployato
+- **Correzione:** inizializzare nello stesso tx del deploy (factory) o con accesso ristretto
+
 ### 🟡 DoS per loop illimitato (gas) (`dos-unbounded-loop` · SWC-128)
 - **Severità:** medium
 - **Segnali statici:** for su array di lunghezza non limitata controllata dall'utente
@@ -350,6 +628,35 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Strategia PoC:** rompe invarianti di contabilita (EIP-6780: selfdestruct invia comunque)
 - **Correzione:** contabilita interna (totalDeposited), non balance
 
+### 🟡 Just-in-time (JIT) liquidity (`jit-liquidity`)
+- **Severità:** medium
+- **Segnali statici:** distribuzione fee proporzionale alla liquidita istantanea
+- **Verifica dinamica:** aggiungi liquidita subito prima di uno swap e toglila subito dopo
+- **Strategia PoC:** cattura le fee di uno swap senza rischio di mercato
+- **Correzione:** lock temporale sulla liquidita, modelli fee resistenti
+
+### 🟡 Errore accrual interessi/ricompense (`interest-accrual-error`)
+- **Severità:** medium
+- **Segnali statici:** indice di accrual aggiornato in modo incoerente
+- **Verifica dinamica:** deposita/preleva attorno all'update per catturare reward non dovute
+- **Strategia PoC:** front-run della distribuzione reward
+- **Correzione:** accrual prima di ogni interazione; checkpoint per-utente
+
+### 🟡 Doppio conteggio dei voti (delega) (`vote-double-count`)
+- **Severità:** medium
+- **Segnali statici:** potere di voto sommato sia al delegante sia al delegato
+- **Verifica dinamica:** trasferisci token dopo lo snapshot e rivota
+- **Strategia PoC:** gonfia il peso di voto oltre il saldo reale
+- **Correzione:** ERC20Votes con checkpoint corretti
+
+### 🟡 delegatecall/call in loop (multicall payable) (`delegatecall-in-loop`)
+- **Severità:** medium
+- **Segnali statici:** loop di delegatecall su funzioni payable
+- **Detector Slither:** delegatecall-loop
+- **Verifica dinamica:** msg.value riletto a ogni iterazione
+- **Strategia PoC:** riuso del valore in una multicall
+- **Correzione:** evitare payable in multicall delegatecall
+
 ### 🟢 Dipendenza dal timestamp del blocco (`timestamp-dependence` · SWC-116)
 - **Severità:** low
 - **Segnali statici:** block.timestamp usato per esiti sensibili al secondo
@@ -359,7 +666,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Correzione:** tolleranze ampie; non usare per randomness
 
 
-## ⛓️ A livello blockchain / infrastruttura (4)
+## ⛓️ A livello blockchain / infrastruttura (8)
 
 ### 🔴 Verifica incompleta dei messaggi di bridge (`bridge-message-verification`)
 - **Severità:** critical
@@ -375,6 +682,20 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Strategia PoC:** replica dell'azione su piu chain
 - **Correzione:** includere block.chainid nel domain separator EIP-712
 
+### 🟠 Contratti metamorfici (CREATE2 + selfdestruct) (`create2-metamorphic`)
+- **Severità:** high
+- **Segnali statici:** dipendenza dall'immutabilita del bytecode a un indirizzo CREATE2
+- **Verifica dinamica:** selfdestruct e ridistribuzione di bytecode diverso allo stesso indirizzo
+- **Strategia PoC:** sostituisci la logica dietro un indirizzo ritenuto fidato (pre-Cancun)
+- **Correzione:** non assumere immutabilita del codice; verificare codehash
+
+### 🟠 Fiducia errata nel messenger L1<->L2 (`cross-domain-messenger`)
+- **Severità:** high
+- **Segnali statici:** check su msg.sender invece che su xDomainMessageSender
+- **Verifica dinamica:** un mittente arbitrario impersona un messaggio cross-domain
+- **Strategia PoC:** falsifica l'origine di un messaggio tra L1 e L2
+- **Correzione:** verificare xDomainMessageSender() e il messenger corretto
+
 ### 🟡 Downtime del sequencer L2 (`l2-sequencer-downtime`)
 - **Severità:** medium
 - **Segnali statici:** lettura oracolo su L2 senza check del sequencer uptime feed
@@ -388,3 +709,17 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** un reorg annulla il deposito ma non l'azione dipendente
 - **Strategia PoC:** sfrutta la riorganizzazione della catena tra deposito e azione
 - **Correzione:** attendere conferme/finalita adeguate; CREATE2 con salt
+
+### 🟡 Censura/ordinamento dei validatori (MEV) (`validator-censorship`)
+- **Severità:** medium
+- **Segnali statici:** dipendenza da inclusione tempestiva / ordine delle tx
+- **Verifica dinamica:** un validatore ritarda o riordina le tx a proprio vantaggio
+- **Strategia PoC:** censura di liquidazioni/riscatti sensibili al tempo
+- **Correzione:** finestre temporali ampie, meccanismi anti-censura, private orderflow
+
+### 🟢 Ritardo/finalita dei prelievi su rollup (`l2-withdrawal-delay`)
+- **Severità:** low
+- **Segnali statici:** assunzione di prelievi istantanei da un optimistic rollup
+- **Verifica dinamica:** il periodo di challenge rende i fondi non disponibili
+- **Strategia PoC:** assunzioni di liquidita errate durante il challenge window
+- **Correzione:** considerare finalita e bridge con liquidita

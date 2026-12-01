@@ -5,95 +5,162 @@ lo analizza con strumenti statici, genera ipotesi di vulnerabilità con un LLM e
 prova a **confermarle automaticamente** producendo un Proof-of-Concept eseguibile
 con Foundry.
 
-> ⚠️ **Uso autorizzato soltanto.** Questo strumento è per audit su contratti di
-> cui hai il permesso di fare security testing, bug bounty con scope esplicito,
-> CTF (Ethernaut, Damn Vulnerable DeFi) e ricerca. Non usarlo per attaccare
-> sistemi di terzi. Vedi [`docs/ETHICS.md`](docs/ETHICS.md).
+> ⚠️ **Uso autorizzato soltanto.** Audit su contratti di cui hai il permesso di
+> fare security testing, bug bounty con scope esplicito, CTF (Ethernaut, Damn
+> Vulnerable DeFi) e ricerca. Vedi [`docs/ETHICS.md`](docs/ETHICS.md).
 
 ---
 
 ## L'idea in una riga
 
-> L'LLM **genera ipotesi**, gli strumenti deterministici le **confermano**.
+> L'LLM **propone** le ipotesi, la macchina **dispone**: nessun finding è
+> riportato se un test Foundry non lo dimostra con un'invariante oggettiva.
 
-Nessun finding viene riportato se un test Foundry non dimostra, con un'invariante
-oggettiva (es. "il saldo dell'attaccante è aumentato"), che la vulnerabilità è
-reale. Questo elimina la maggior parte dei falsi positivi tipici degli LLM.
+Questo cancello deterministico elimina la maggior parte dei falsi positivi tipici
+degli auditor automatici basati su LLM.
 
-## Pipeline
+## Come funziona (la pipeline)
 
 ```
- 1. COLLECTOR   → scarica sorgente verificato (Etherscan/Sourcify) + stato (RPC)
- 2. STATIC      → Slither + detector a pattern riducono il rumore
- 3. TRIAGE      → agente LLM guidato dalla knowledge base (51 vulnerabilità)
- 4. POC LOOP    → agente LLM scrive un test Foundry → esegue → legge l'errore →
-                  corregge → ripete (max N tentativi)
- 5. VERIFIER    → il test passa E l'invariante di profitto è rotta? sì = finding
- 6. REPORT      → solo i confermati, con PoC riproducibile
+ ┌───────────┐   ┌──────────┐   ┌──────────┐   ┌───────────┐   ┌──────────┐
+ │ COLLECTOR │─► │  STATIC  │─► │  TRIAGE  │─► │ POC LOOP  │─► │ VERIFIER │─► REPORT
+ └───────────┘   └──────────┘   └──────────┘   └───────────┘   └──────────┘
+  on-chain/file   Slither+regex   LLM→ipotesi    LLM↔Foundry     profitto?
+   [determin.]     [determin.]      [LLM]        [LLM+exec]      [determin.]
 ```
 
-I passi 1, 2, 4(exec), 5 sono **deterministici**. Solo 3 e 4(scrittura) usano l'LLM.
+1. **Collector** — scarica il sorgente verificato da Etherscan/Sourcify (o legge
+   un file locale) e, se serve, lo stato on-chain via RPC. *Deterministico.*
+2. **Static** — Slither (se installato) + un detector a **pattern regex** che
+   funziona anche offline. Producono "hint" grezzi. *Deterministico.*
+3. **Triage (LLM)** — legge codice + hint, guidato dalla **knowledge base di 98
+   vulnerabilità**, e produce ipotesi strutturate in JSON `{tipo, funzione, riga,
+   precondizioni, schema d'attacco}`.
+4. **PoC loop (LLM + Foundry)** — ⭐ il cuore. L'agente scrive un test Foundry,
+   lo esegue, **legge l'errore**, lo corregge e ripete (max N tentativi).
+5. **Verifier** — non si fida del semplice "test passato": controlla che ci sia
+   un'**asserzione di profitto reale** e che non siano usati cheatcode che
+   falsificano il risultato (`vm.store`, `vm.etch`, `vm.mockCall`). *Deterministico.*
+6. **Report** — solo i finding confermati, con PoC riproducibile (JSON + `.t.sol`).
 
-## Installazione
+I passi 1, 2, 4(esecuzione) e 5 sono deterministici; solo 3 e 4(scrittura) usano l'LLM.
+
+## Copertura delle vulnerabilità (98 classi)
+
+La knowledge base [`src/baaf/knowledge/catalog.json`](src/baaf/knowledge/catalog.json)
+copre **98 classi**, ciascuna con segnali statici, detector Slither corrispondenti,
+metodo di verifica dinamica, strategia PoC e correzione:
+
+- **🔍 53 statiche** — reentrancy e varianti, access control, initializer/UUPS,
+  delegatecall & collisioni di storage, scrittura storage arbitraria, firme
+  (replay, malleabilità, ecrecover-zero, permit), overflow/cast, encode-packed,
+  selfdestruct, proxy/upgrade (selector clash, __gap), assembly (bit sporchi,
+  memory-safe), SWC classici (RTLO, typographical, C3, ecc.)
+- **⚡ 37 dinamiche** — manipolazione oracolo spot/LP/virtual_price, flash loan,
+  governance con flash loan, MEV/sandwich, slippage, ERC4626 inflation, donation
+  attack, fee-on-transfer, hook ERC777/ERC721 reentrancy, liquidazioni, accrual,
+  JIT liquidity, gas griefing, ecc.
+- **⛓️ 8 blockchain** — verifica messaggi bridge, replay cross-chain, messenger
+  L1↔L2, sequencer L2, reorg/finalità, contratti metamorfici, censura validatori.
+
+Riferimento leggibile completo: [`docs/VULNERABILITIES.md`](docs/VULNERABILITIES.md)
+(rigenerabile con `python scripts/gen_vuln_doc.py`).
+
+---
+
+## Come farlo funzionare (quickstart)
+
+### 1. Prerequisiti
 
 ```bash
-# 1. Foundry (il motore di esecuzione)
+# Foundry — il motore di esecuzione dei PoC
 curl -L https://foundry.paradigm.xyz | bash && foundryup
 
-# 2. Il framework
-git clone <questo-repo> && cd blockchain-audit-af
-python -m venv .venv && source .venv/bin/activate
-pip install -e .
-
-# 3. Slither (analisi statica)
-pip install slither-analyzer
-
-# 4. Configurazione
-cp .env.example .env   # inserisci ANTHROPIC_API_KEY, ETHERSCAN_API_KEY, RPC_URL
+# Python 3.10+
+python3 --version
 ```
 
-## Uso
+### 2. Installazione
 
 ```bash
-# Analizza un contratto verificato on-chain
-baaf analyze 0xBEeF... --chain mainnet
-
-# Analizza un file Solidity locale (es. un esercizio)
-baaf scan examples/vulnerable/Bank.sol
-
-# Solo analisi statica, senza LLM né PoC
-baaf scan examples/vulnerable/Bank.sol --static-only
+git clone https://github.com/aletheiamanifesto/Blockchain-Audit-AF.git
+cd Blockchain-Audit-AF
+python -m venv .venv && source .venv/bin/activate
+pip install -e .                 # il framework + dipendenze
+pip install -e ".[static]"       # opzionale: Slither
 ```
 
-## Copertura delle vulnerabilità
+### 3. Configurazione
 
-La knowledge base ([`src/baaf/knowledge/catalog.json`](src/baaf/knowledge/catalog.json))
-copre **51 classi di vulnerabilità**, divise in:
+```bash
+cp .env.example .env
+```
+Compila `.env`:
+| Variabile | A cosa serve | Obbligatoria? |
+|-----------|--------------|----------------|
+| `ANTHROPIC_API_KEY` | triage + generazione PoC (LLM) | sì, tranne in `--static-only` |
+| `ETHERSCAN_API_KEY` | scaricare il sorgente verificato | solo per `analyze <address>` |
+| `RPC_URL_MAINNET` | fork testing e lettura stato | consigliata per `analyze` |
+| `BAAF_MAX_POC_ATTEMPTS` | tentativi del loop PoC (default 4) | no |
 
-- **🔍 Statiche (27)** — rilevabili leggendo il codice: reentrancy, access control,
-  delegatecall/storage collision, firme (replay, malleabilità, ecrecover zero),
-  overflow/cast, encode-packed, selfdestruct esposto, proxy/upgrade, ecc.
-- **⚡ Dinamiche (20)** — richiedono esecuzione/stato/economia: manipolazione oracolo,
-  flash loan, MEV/sandwich, slippage, ERC4626 inflation, fee-on-transfer,
-  governance con flash loan, gas griefing, ecc.
-- **⛓️ Blockchain (4)** — infrastruttura: verifica messaggi bridge, replay cross-chain,
-  downtime sequencer L2, reorg/finalità.
+### 4. Uso
 
-Elenco completo leggibile: [`docs/VULNERABILITIES.md`](docs/VULNERABILITIES.md)
-(rigenerabile con `python scripts/gen_vuln_doc.py`). Il catalogo guida sia i
-detector statici che l'agente di triage LLM.
+```bash
+# A) Analisi statica di un file locale — NON richiede API key né Foundry
+baaf scan examples/vulnerable/Bank.sol --static-only
 
-## Stato del progetto
+# B) Pipeline completa su un file locale (serve ANTHROPIC_API_KEY + Foundry)
+baaf scan examples/vulnerable/Bank.sol
 
-MVP / scaffold didattico. I moduli deterministici (collector, static con Slither +
-pattern regex, executor, verifier) sono funzionanti e testati; gli agenti LLM sono
-implementati ma vanno affinati per tipo di vulnerabilità. **Non trova 0-day in
-codice già auditato di produzione** — serve a imparare il ciclo e ad automatizzare
-il lavoro ripetitivo.
+# C) Contratto verificato on-chain, con fork testing
+baaf analyze 0xCONTRACT... --chain mainnet
+```
 
-Vedi [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) per i dettagli e
-[`docs/EXISTING_TOOLS.md`](docs/EXISTING_TOOLS.md) per i progetti affini da cui
-prendere spunto o integrare.
+I report finiscono in `reports/` (un JSON + un file `.t.sol` per ogni PoC confermato).
+
+### 5. Prova senza niente da configurare
+
+```bash
+# vede subito i detector a pattern al lavoro, zero dipendenze esterne
+baaf scan examples/vulnerable/UnprotectedVault.sol --static-only
+```
+
+### 6. Test
+
+```bash
+pip install -e ".[dev]"
+pytest -q
+```
+
+---
+
+## Struttura del progetto
+
+```
+src/baaf/
+├── collector/    scraping: Etherscan + Sourcify + file locali
+├── static/       slither_runner.py + patterns.py (regex offline)
+├── knowledge/    catalog.json (98 vuln) + loader tipizzato
+├── agents/       llm.py · triage.py · poc.py (il loop agentico)
+├── executor/     foundry.py (workspace effimero, fork testing)
+├── verifier/     invariant.py (cancello anti-falsi-positivi)
+├── pipeline.py   orchestratore
+└── cli.py        `baaf scan` / `baaf analyze`
+examples/vulnerable/   contratti didattici + PoC di riferimento
+docs/                  ARCHITECTURE · VULNERABILITIES · EXISTING_TOOLS · ETHICS
+scripts/gen_vuln_doc.py   rigenera docs/VULNERABILITIES.md dal catalogo
+```
+
+## Stato e limiti
+
+MVP / scaffold didattico. I moduli deterministici (collector, static, executor,
+verifier) sono funzionanti e testati; gli agenti LLM sono implementati ma vanno
+affinati un tipo di vulnerabilità alla volta. **Non trova 0-day in codice già
+auditato di produzione**: la logica di business e gli exploit cross-protocollo
+restano difficili. Serve a imparare il ciclo e ad automatizzare il lavoro
+ripetitivo del triage.
+
+Progetti affini da cui prendere spunto: [`docs/EXISTING_TOOLS.md`](docs/EXISTING_TOOLS.md).
 
 ## Licenza
 
