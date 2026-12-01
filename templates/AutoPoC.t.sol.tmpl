@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+// Template di riferimento per il PoC agentico. L'agente lo usa come scheletro.
+// Le parti fra {{ }} sono riempite dall'LLM; l'invariante di profitto NO:
+// è il cancello oggettivo del verifier e non va mai indebolito.
+
+import "forge-std/Test.sol";
+// import del target: {{ TARGET_IMPORT }}
+
+contract {{ TEST_CONTRACT }} is Test {
+    // dichiarazioni: {{ DECLARATIONS }}
+    address attacker = makeAddr("attacker");
+    address victim   = makeAddr("victim");
+
+    function setUp() public {
+        // dispiegamento del target e stato realistico della vittima
+        {{ SETUP }}
+    }
+
+    function test_exploit() public {
+        uint256 before = attacker.balance; // o token.balanceOf(attacker)
+
+        // --- sequenza d'attacco generata ---
+        {{ ATTACK }}
+
+        // --- INVARIANTE DI PROFITTO (non modificare) ---
+        assertGt(attacker.balance, before, "nessun profitto = nessun bug");
+    }
+}

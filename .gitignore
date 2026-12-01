@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets / config
+.env
+*.key
+
+# Foundry workspace generato dall'executor
+workspace/
+out/
+cache/
+broadcast/
+lib/
+
+# Output delle analisi
+reports/
+*.log

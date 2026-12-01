@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blockchain-audit-af"
+version = "0.1.0"
+description = "Agentic framework per l'audit di smart contract: scraping on-chain, analisi statica, triage LLM e generazione automatica di PoC Foundry."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "anthropic>=0.40",
+    "web3>=6.15",
+    "requests>=2.31",
+    "python-dotenv>=1.0",
+    "rich>=13.7",
+    "typer>=0.12",
+    "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+static = ["slither-analyzer>=0.10"]
+dev = ["pytest>=8.0", "ruff>=0.5", "mypy>=1.10"]
+
+[project.scripts]
+baaf = "baaf.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

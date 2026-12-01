@@ -1,0 +1,67 @@
+"""Orchestratore: collega collector -> static -> triage -> PoC -> verifier."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .agents.llm import LLM
+from .agents.poc import generate_poc
+from .agents.triage import triage
+from .executor import FoundryWorkspace
+from .models import ContractSource, Finding, Hypothesis, PoCResult, StaticHint
+from .static import run_slither
+from .verifier import verify
+
+
+@dataclass
+class AuditReport:
+    source: ContractSource
+    hints: list[StaticHint] = field(default_factory=list)
+    hypotheses: list[Hypothesis] = field(default_factory=list)
+    poc_results: list[PoCResult] = field(default_factory=list)
+    findings: list[Finding] = field(default_factory=list)
+
+
+def run_pipeline(
+    source: ContractSource,
+    static_only: bool = False,
+    fork_url: str | None = None,
+    workdir: str = "workspace",
+    on_event=lambda msg: None,
+) -> AuditReport:
+    """Esegue la pipeline completa. `on_event` riceve messaggi di avanzamento."""
+    report = AuditReport(source=source)
+
+    # 2. analisi statica
+    on_event("Analisi statica (Slither)...")
+    report.hints = run_slither(source)
+    on_event(f"  → {len(report.hints)} hint statici")
+
+    if static_only:
+        return report
+
+    # 3. triage LLM
+    llm = LLM()
+    on_event("Triage LLM: genero ipotesi...")
+    report.hypotheses = triage(source, report.hints, llm=llm)
+    on_event(f"  → {len(report.hypotheses)} ipotesi")
+
+    # 4-5. PoC loop + verifica, per ogni ipotesi
+    ws = FoundryWorkspace(workdir)
+    if not ws.available():
+        on_event("⚠ forge non disponibile: salto la generazione PoC.")
+        return report
+    ws.setup(source)
+
+    for i, hyp in enumerate(report.hypotheses, 1):
+        on_event(f"PoC [{i}/{len(report.hypotheses)}] {hyp.vuln_type} ({hyp.severity.value})...")
+        poc = generate_poc(source, hyp, ws, llm=llm, fork_url=fork_url)
+        report.poc_results.append(poc)
+
+        finding = verify(poc)
+        if finding:
+            on_event(f"  ✅ CONFERMATO in {poc.attempts} tentativi")
+            report.findings.append(finding)
+        else:
+            on_event(f"  ✗ non confermato: {poc.reject_reason}")
+
+    return report
