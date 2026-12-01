@@ -6,7 +6,7 @@ pragma solidity ^0.8.20;
 //   forge test --match-contract BankReentrancyPoC -vvv
 
 import "forge-std/Test.sol";
-import {Bank} from "../../src/Bank.sol"; // adatta il path al tuo workspace
+import {Bank} from "../vulnerable/Bank.sol";
 
 contract Attacker {
     Bank public bank;

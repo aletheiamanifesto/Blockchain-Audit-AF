@@ -31,6 +31,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** esegui una funzione dell'impl che scrive uno slot che nel proxy e owner/implementation
 - **Strategia PoC:** setValue() sovrascrive lo slot 0 = indirizzo implementation/owner
 - **Correzione:** slot EIP-1967, storage namespaced ERC-7201, __gap, OZ Upgrades
+- **Esempio:** `examples/vulnerable/DelegateProxy.sol`
 
 ### 🔴 Delegatecall a destinazione arbitraria (`arbitrary-delegatecall` · SWC-112)
 - **Severità:** critical
@@ -39,6 +40,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** fornisci un contratto Evil con lo stesso layout che sovrascrive owner
 - **Strategia PoC:** exec(evil, abi.encodeCall(Evil.pwn,(attacker)))
 - **Correzione:** mai delegatecall verso indirizzi non fidati; whitelist
+- **Esempio:** `examples/vulnerable/DelegateProxy.sol`
 
 ### 🔴 selfdestruct non protetto (suicidal) (`selfdestruct-exposed` · SWC-106)
 - **Severità:** critical
@@ -100,6 +102,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** riusa la stessa firma due volte / su un'altra chain o contratto
 - **Strategia PoC:** claim() con la stessa (v,r,s) ripetuto
 - **Correzione:** EIP-712 con domain separator, nonces[user]++, deadline
+- **Esempio:** `examples/vulnerable/SignatureClaim.sol`
 
 ### 🟠 ecrecover restituisce address(0) (`ecrecover-zero` · SWC-117)
 - **Severità:** high
@@ -107,6 +110,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** firma invalida -> ecrecover 0; se signer non inizializzato passa
 - **Strategia PoC:** firma malformata quando signer==address(0)
 - **Correzione:** ECDSA.recover di OZ (rifiuta 0 e s alto); controllare signer != 0
+- **Esempio:** `examples/vulnerable/SignatureClaim.sol`
 
 ### 🟠 Puntatore storage non inizializzato (`uninitialized-storage-pointer` · SWC-109)
 - **Severità:** high
@@ -297,6 +301,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** il destinatario con fallback costoso fa fallire il trasferimento
 - **Strategia PoC:** DoS su contratti con receive() non banale
 - **Correzione:** usare call senza limite di gas + check + nonReentrant
+- **Esempio:** `examples/vulnerable/KingOfEther.sol`
 
 ### 🟡 Dati 'privati' memorizzati on-chain (`onchain-secret` · SWC-136)
 - **Severità:** medium
@@ -469,6 +474,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** offerente contratto il cui receive() fa revert blocca l'asta
 - **Strategia PoC:** diventa highestBidder con un contratto che rifiuta ETH
 - **Correzione:** pull payment: l'utente preleva da se
+- **Esempio:** `examples/vulnerable/KingOfEther.sol`
 
 ### 🟠 Front-running / sandwich / MEV (`sandwich-frontrun-mev` · SWC-114)
 - **Severità:** high
@@ -483,6 +489,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** deposita 1 wei, dona token al vault, la vittima riceve 0 share
 - **Strategia PoC:** front-run del primo deposito e furto per arrotondamento
 - **Correzione:** virtual shares/decimals offset (OZ ERC4626), dead shares, deposito minimo
+- **Esempio:** `examples/vulnerable/InflationVault.sol`
 
 ### 🟠 msg.value riusato in loop/multicall (`msg-value-in-loop`)
 - **Severità:** high
@@ -534,6 +541,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** invia token direttamente al contratto per alterare i calcoli
 - **Strategia PoC:** donazione che gonfia il valore di una share / rompe un'invariante
 - **Correzione:** contabilita interna; non fidarsi di balanceOf
+- **Esempio:** `examples/vulnerable/InflationVault.sol`
 
 ### 🟠 Manipolazione della prima liquidita (`first-liquidity-manipulation`)
 - **Severità:** high

@@ -28,6 +28,13 @@ def _render(report: AuditReport) -> None:
             t.add_row(h.severity.value, h.detector, h.location or "-")
         console.print(t)
 
+    if report.plan and report.plan.tasks:
+        t = Table(title="Piano di audit (Planner)")
+        t.add_column("severità"); t.add_column("classe"); t.add_column("vulnerabilità"); t.add_column("PoC?")
+        for task in report.plan.tasks:
+            t.add_row(task.severity, task.vuln_class, task.slug, "sì" if task.needs_dynamic else "—")
+        console.print(t)
+
     if report.hypotheses:
         t = Table(title="Ipotesi (LLM)")
         t.add_column("severità"); t.add_column("tipo"); t.add_column("funzione")
@@ -51,6 +58,7 @@ def _save(report: AuditReport, out: Path) -> None:
         "contract": report.source.name,
         "address": report.source.address,
         "hints": [h.model_dump() for h in report.hints],
+        "plan": [vars(t) for t in report.plan.tasks] if report.plan else [],
         "hypotheses": [h.model_dump() for h in report.hypotheses],
         "findings": [
             {**f.hypothesis.model_dump(), "poc_code": f.poc_code} for f in report.findings

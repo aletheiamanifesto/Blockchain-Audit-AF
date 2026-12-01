@@ -141,15 +141,26 @@ src/baaf/
 ├── collector/    scraping: Etherscan + Sourcify + file locali
 ├── static/       slither_runner.py + patterns.py (regex offline)
 ├── knowledge/    catalog.json (98 vuln) + loader tipizzato
-├── agents/       llm.py · triage.py · poc.py (il loop agentico)
+├── agents/       planner.py (orchestratore) · triage.py · poc.py · llm.py
 ├── executor/     foundry.py (workspace effimero, fork testing)
 ├── verifier/     invariant.py (cancello anti-falsi-positivi)
 ├── pipeline.py   orchestratore
 └── cli.py        `baaf scan` / `baaf analyze`
-examples/vulnerable/   contratti didattici + PoC di riferimento
-docs/                  ARCHITECTURE · VULNERABILITIES · EXISTING_TOOLS · ETHICS
+examples/
+├── vulnerable/   7 contratti didattici (uno per classe principale)
+└── poc/          7 PoC di riferimento eseguibili con Foundry
+docs/   ARCHITECTURE · AGENTIC_DESIGN · VULNERABILITIES · EXISTING_TOOLS · ETHICS
 scripts/gen_vuln_doc.py   rigenera docs/VULNERABILITIES.md dal catalogo
 ```
+
+Il **Planner agent** (`agents/planner.py`) genera un piano di audit adattivo dai
+segnali statici (quali classi approfondire, in che ordine, con o senza PoC) ed è
+la spina dorsale su cui si innesta il ragionamento LLM. Per lo stato completo del
+design multi-agente e la roadmap vedi [`docs/AGENTIC_DESIGN.md`](docs/AGENTIC_DESIGN.md).
+
+I PoC di riferimento in [`examples/poc/`](examples/poc/) coprono reentrancy,
+access control, delegatecall/storage collision, ERC4626 inflation, signature
+replay, DoS push-payment e manipolazione oracolo. Vedi [`examples/README.md`](examples/README.md).
 
 ## Stato e limiti
 

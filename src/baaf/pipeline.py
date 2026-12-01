@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .agents.llm import LLM
+from .agents.planner import AuditPlan, plan_audit
 from .agents.poc import generate_poc
 from .agents.triage import triage
 from .executor import FoundryWorkspace
@@ -16,6 +17,7 @@ from .verifier import verify
 class AuditReport:
     source: ContractSource
     hints: list[StaticHint] = field(default_factory=list)
+    plan: AuditPlan | None = None
     hypotheses: list[Hypothesis] = field(default_factory=list)
     poc_results: list[PoCResult] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
@@ -43,6 +45,12 @@ def run_pipeline(
     hints += pattern_hints
     on_event(f"  → pattern: {len(pattern_hints)} hint")
     report.hints = hints
+
+    # 2b. piano di audit adattivo (deterministico)
+    report.plan = plan_audit(hints)
+    on_event(f"Piano: {report.plan.rationale}")
+    for t in report.plan.tasks:
+        on_event(f"  • [{t.severity}] {t.slug}" + (" (PoC)" if t.needs_dynamic else ""))
 
     if static_only:
         return report

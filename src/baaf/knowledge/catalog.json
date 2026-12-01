@@ -9,8 +9,14 @@
       "class": "dynamic",
       "severity": "critical",
       "swc": "SWC-107",
-      "static_signals": ["external call (.call{value}) before state update", "CEI violato"],
-      "slither_detectors": ["reentrancy-eth", "reentrancy-no-eth"],
+      "static_signals": [
+        "external call (.call{value}) before state update",
+        "CEI violato"
+      ],
+      "slither_detectors": [
+        "reentrancy-eth",
+        "reentrancy-no-eth"
+      ],
       "dynamic_check": "contratto attaccante con receive() che rientra; assert profitto",
       "poc_strategy": "deposita, withdraw che rientra nel callback finche il saldo del target > 0",
       "remediation": "Checks-Effects-Interactions + nonReentrant (OZ ReentrancyGuard)",
@@ -22,8 +28,12 @@
       "class": "dynamic",
       "severity": "critical",
       "swc": "SWC-107",
-      "static_signals": ["piu funzioni condividono stato aggiornato dopo una external call"],
-      "slither_detectors": ["reentrancy-eth"],
+      "static_signals": [
+        "piu funzioni condividono stato aggiornato dopo una external call"
+      ],
+      "slither_detectors": [
+        "reentrancy-eth"
+      ],
       "dynamic_check": "nel callback si chiama una funzione DIVERSA (es. transfer) mentre lo stato e inconsistente",
       "poc_strategy": "durante il callback invoca transfer()/approve() che legge saldo non ancora azzerato",
       "remediation": "guardia di reentrancy a livello di contratto, non di singola funzione",
@@ -35,7 +45,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-107",
-      "static_signals": ["funzione view usata da terzi come oracolo di prezzo/stato"],
+      "static_signals": [
+        "funzione view usata da terzi come oracolo di prezzo/stato"
+      ],
       "slither_detectors": [],
       "dynamic_check": "durante un callback una getPrice()/get_virtual_price() view restituisce un valore falsato letto da un ALTRO protocollo",
       "poc_strategy": "fork; attacca il protocollo consumer mentre il pool e in stato intermedio (caso Curve)",
@@ -48,8 +60,13 @@
       "class": "static",
       "severity": "critical",
       "swc": "SWC-105",
-      "static_signals": ["funzione che cambia owner/preleva/mint senza modifier onlyOwner"],
-      "slither_detectors": ["suicidal", "arbitrary-send-eth"],
+      "static_signals": [
+        "funzione che cambia owner/preleva/mint senza modifier onlyOwner"
+      ],
+      "slither_detectors": [
+        "suicidal",
+        "arbitrary-send-eth"
+      ],
       "dynamic_check": "chiama la funzione da un indirizzo random e verifica l'effetto privilegiato",
       "poc_strategy": "setOwner(attacker); withdrawAll()",
       "remediation": "Ownable/AccessControl di OpenZeppelin",
@@ -61,8 +78,13 @@
       "class": "static",
       "severity": "critical",
       "swc": "SWC-118",
-      "static_signals": ["funzione initialize() senza modifier initializer", "manca _disableInitializers nel constructor"],
-      "slither_detectors": ["unprotected-upgradeable"],
+      "static_signals": [
+        "funzione initialize() senza modifier initializer",
+        "manca _disableInitializers nel constructor"
+      ],
+      "slither_detectors": [
+        "unprotected-upgradeable"
+      ],
       "dynamic_check": "chiama initialize() una seconda volta o sull'implementazione",
       "poc_strategy": "initialize(attacker) -> diventi owner del proxy/implementazione (caso Parity)",
       "remediation": "modifier initializer, _disableInitializers() nel constructor dell'implementazione",
@@ -74,8 +96,12 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-115",
-      "static_signals": ["require(tx.origin == ...)"],
-      "slither_detectors": ["tx-origin"],
+      "static_signals": [
+        "require(tx.origin == ...)"
+      ],
+      "slither_detectors": [
+        "tx-origin"
+      ],
       "dynamic_check": "contratto malevolo intermedio chiamato dalla vittima che inoltra al target",
       "poc_strategy": "la vittima chiama il contratto esca, che chiama il target: tx.origin resta la vittima",
       "remediation": "usare msg.sender",
@@ -87,12 +113,16 @@
       "class": "static",
       "severity": "critical",
       "swc": "SWC-124",
-      "static_signals": ["delegatecall verso implementazione con layout di storage non allineato"],
-      "slither_detectors": ["controlled-delegatecall"],
+      "static_signals": [
+        "delegatecall verso implementazione con layout di storage non allineato"
+      ],
+      "slither_detectors": [
+        "controlled-delegatecall"
+      ],
       "dynamic_check": "esegui una funzione dell'impl che scrive uno slot che nel proxy e owner/implementation",
       "poc_strategy": "setValue() sovrascrive lo slot 0 = indirizzo implementation/owner",
       "remediation": "slot EIP-1967, storage namespaced ERC-7201, __gap, OZ Upgrades",
-      "example": null
+      "example": "examples/vulnerable/DelegateProxy.sol"
     },
     {
       "slug": "arbitrary-delegatecall",
@@ -100,12 +130,16 @@
       "class": "static",
       "severity": "critical",
       "swc": "SWC-112",
-      "static_signals": ["delegatecall(target) con target da input utente"],
-      "slither_detectors": ["controlled-delegatecall"],
+      "static_signals": [
+        "delegatecall(target) con target da input utente"
+      ],
+      "slither_detectors": [
+        "controlled-delegatecall"
+      ],
       "dynamic_check": "fornisci un contratto Evil con lo stesso layout che sovrascrive owner",
       "poc_strategy": "exec(evil, abi.encodeCall(Evil.pwn,(attacker)))",
       "remediation": "mai delegatecall verso indirizzi non fidati; whitelist",
-      "example": null
+      "example": "examples/vulnerable/DelegateProxy.sol"
     },
     {
       "slug": "arbitrary-external-call",
@@ -113,8 +147,12 @@
       "class": "dynamic",
       "severity": "critical",
       "swc": "SWC-112",
-      "static_signals": ["target.call(data) con target e data da input utente"],
-      "slither_detectors": ["arbitrary-send-erc20"],
+      "static_signals": [
+        "target.call(data) con target e data da input utente"
+      ],
+      "slither_detectors": [
+        "arbitrary-send-erc20"
+      ],
       "dynamic_check": "una vittima ha dato approve al contratto; l'attaccante gli fa chiamare transferFrom(vittima, attaccante)",
       "poc_strategy": "swapVia(USDC, transferFrom(victim, attacker, amount)) (casi Socket/LI.FI 2024)",
       "remediation": "whitelist di target e selector; mai from != msg.sender",
@@ -126,8 +164,16 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-104",
-      "static_signals": ["token.transfer senza check", ".send() ignorato", ".call() con ok non letto"],
-      "slither_detectors": ["unchecked-transfer", "unchecked-lowlevel", "unchecked-send"],
+      "static_signals": [
+        "token.transfer senza check",
+        ".send() ignorato",
+        ".call() con ok non letto"
+      ],
+      "slither_detectors": [
+        "unchecked-transfer",
+        "unchecked-lowlevel",
+        "unchecked-send"
+      ],
       "dynamic_check": "usa un token che restituisce false; verifica contabilita errata",
       "poc_strategy": "transfer fallisce silenziosamente ma lo stato interno risulta accreditato",
       "remediation": "SafeERC20 (safeTransfer, forceApprove); controllare sempre ok",
@@ -139,7 +185,10 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-101",
-      "static_signals": ["solidity <0.8 senza SafeMath", "blocco unchecked con somma/sottrazione"],
+      "static_signals": [
+        "solidity <0.8 senza SafeMath",
+        "blocco unchecked con somma/sottrazione"
+      ],
       "slither_detectors": [],
       "dynamic_check": "forza 0 - 1 su un saldo in un blocco unchecked",
       "poc_strategy": "underflow del saldo -> 2^256-1",
@@ -152,7 +201,9 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-101",
-      "static_signals": ["uint128(x) / uint64(x) su valori potenzialmente grandi"],
+      "static_signals": [
+        "uint128(x) / uint64(x) su valori potenzialmente grandi"
+      ],
       "slither_detectors": [],
       "dynamic_check": "passa un valore oltre il range del tipo di destinazione",
       "poc_strategy": "uint128(bigValue) tronca senza revert anche in 0.8",
@@ -165,12 +216,14 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-121",
-      "static_signals": ["ecrecover su hash senza nonce, block.chainid, address(this), deadline"],
+      "static_signals": [
+        "ecrecover su hash senza nonce, block.chainid, address(this), deadline"
+      ],
       "slither_detectors": [],
       "dynamic_check": "riusa la stessa firma due volte / su un'altra chain o contratto",
       "poc_strategy": "claim() con la stessa (v,r,s) ripetuto",
       "remediation": "EIP-712 con domain separator, nonces[user]++, deadline",
-      "example": null
+      "example": "examples/vulnerable/SignatureClaim.sol"
     },
     {
       "slug": "ecrecover-zero",
@@ -178,12 +231,14 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-117",
-      "static_signals": ["require(ecrecover(...) == signer) con signer potenzialmente 0"],
+      "static_signals": [
+        "require(ecrecover(...) == signer) con signer potenzialmente 0"
+      ],
       "slither_detectors": [],
       "dynamic_check": "firma invalida -> ecrecover 0; se signer non inizializzato passa",
       "poc_strategy": "firma malformata quando signer==address(0)",
       "remediation": "ECDSA.recover di OZ (rifiuta 0 e s alto); controllare signer != 0",
-      "example": null
+      "example": "examples/vulnerable/SignatureClaim.sol"
     },
     {
       "slug": "signature-malleability",
@@ -191,7 +246,9 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-117",
-      "static_signals": ["uso dell'hash della firma come id di univocita"],
+      "static_signals": [
+        "uso dell'hash della firma come id di univocita"
+      ],
       "slither_detectors": [],
       "dynamic_check": "da (r,s) genera (r, n-s) valida con id diverso",
       "poc_strategy": "aggira il set di firme usate con la variante malleabile",
@@ -204,8 +261,12 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-120",
-      "static_signals": ["keccak di block.timestamp/prevrandao/blockhash per decidere esiti"],
-      "slither_detectors": ["weak-prng"],
+      "static_signals": [
+        "keccak di block.timestamp/prevrandao/blockhash per decidere esiti"
+      ],
+      "slither_detectors": [
+        "weak-prng"
+      ],
       "dynamic_check": "un contratto attaccante calcola lo stesso valore nella stessa tx e partecipa solo se vince",
       "poc_strategy": "predici il numero 'casuale' e agisci in modo atomico",
       "remediation": "Chainlink VRF oppure commit-reveal",
@@ -217,8 +278,12 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-133",
-      "static_signals": ["keccak256(abi.encodePacked(a, b)) con argomenti dinamici adiacenti"],
-      "slither_detectors": ["encode-packed-collision"],
+      "static_signals": [
+        "keccak256(abi.encodePacked(a, b)) con argomenti dinamici adiacenti"
+      ],
+      "slither_detectors": [
+        "encode-packed-collision"
+      ],
       "dynamic_check": "(\"ab\",\"c\") e (\"a\",\"bc\") producono lo stesso hash",
       "poc_strategy": "forgia due input diversi con lo stesso hash per ingannare un check",
       "remediation": "abi.encode invece di encodePacked",
@@ -230,8 +295,12 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-109",
-      "static_signals": ["struct in storage dichiarata ma non inizializzata (vecchie versioni)"],
-      "slither_detectors": ["uninitialized-storage"],
+      "static_signals": [
+        "struct in storage dichiarata ma non inizializzata (vecchie versioni)"
+      ],
+      "slither_detectors": [
+        "uninitialized-storage"
+      ],
       "dynamic_check": "il puntatore punta allo slot 0 e sovrascrive variabili critiche",
       "poc_strategy": "manipolazione indiretta dello slot 0",
       "remediation": "solidity moderno lo vieta; inizializzare sempre",
@@ -243,8 +312,12 @@
       "class": "static",
       "severity": "critical",
       "swc": "SWC-106",
-      "static_signals": ["selfdestruct raggiungibile senza access control"],
-      "slither_detectors": ["suicidal"],
+      "static_signals": [
+        "selfdestruct raggiungibile senza access control"
+      ],
+      "slither_detectors": [
+        "suicidal"
+      ],
       "dynamic_check": "chiama la funzione che fa selfdestruct da un indirizzo random",
       "poc_strategy": "distruggi il contratto / congela fondi (caso Parity 2017)",
       "remediation": "proteggere con onlyOwner; evitare selfdestruct",
@@ -256,8 +329,12 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": "SWC-128",
-      "static_signals": ["for su array di lunghezza non limitata controllata dall'utente"],
-      "slither_detectors": ["costly-loop"],
+      "static_signals": [
+        "for su array di lunghezza non limitata controllata dall'utente"
+      ],
+      "slither_detectors": [
+        "costly-loop"
+      ],
       "dynamic_check": "riempi l'array finche la funzione supera il block gas limit",
       "poc_strategy": "registra molti elementi per bloccare l'iterazione",
       "remediation": "paginazione, limiti, pull pattern",
@@ -269,12 +346,14 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-113",
-      "static_signals": ["transfer verso indirizzo arbitrario in un flusso critico (asta, coda)"],
+      "static_signals": [
+        "transfer verso indirizzo arbitrario in un flusso critico (asta, coda)"
+      ],
       "slither_detectors": [],
       "dynamic_check": "offerente contratto il cui receive() fa revert blocca l'asta",
       "poc_strategy": "diventa highestBidder con un contratto che rifiuta ETH",
       "remediation": "pull payment: l'utente preleva da se",
-      "example": null
+      "example": "examples/vulnerable/KingOfEther.sol"
     },
     {
       "slug": "precision-div-before-mul",
@@ -282,8 +361,12 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-101",
-      "static_signals": ["(a / b) * c dove a < b porta a 0"],
-      "slither_detectors": ["divide-before-multiply"],
+      "static_signals": [
+        "(a / b) * c dove a < b porta a 0"
+      ],
+      "slither_detectors": [
+        "divide-before-multiply"
+      ],
       "dynamic_check": "input che azzera la ricompensa per troncamento",
       "poc_strategy": "reward calcolata a 0 o errata",
       "remediation": "moltiplicare prima di dividere; Math.mulDiv",
@@ -295,7 +378,9 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["arrotondamento non esplicito in deposit/withdraw/mint/redeem"],
+      "static_signals": [
+        "arrotondamento non esplicito in deposit/withdraw/mint/redeem"
+      ],
       "slither_detectors": [],
       "dynamic_check": "sfrutta l'arrotondamento ripetuto per estrarre valore",
       "poc_strategy": "molti cicli deposita/preleva accumulando il resto a favore dell'attaccante",
@@ -308,8 +393,13 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["require(address(this).balance == x)", "== su totalSupply"],
-      "slither_detectors": ["incorrect-equality"],
+      "static_signals": [
+        "require(address(this).balance == x)",
+        "== su totalSupply"
+      ],
+      "slither_detectors": [
+        "incorrect-equality"
+      ],
       "dynamic_check": "forza ETH con selfdestruct o pre-finanziamento per rompere l'invariante",
       "poc_strategy": "invia 1 wei forzato per bloccare/alterare la logica",
       "remediation": ">= invece di ==; contabilita interna",
@@ -321,8 +411,12 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-132",
-      "static_signals": ["contratto payable senza funzione di withdraw"],
-      "slither_detectors": ["locked-ether"],
+      "static_signals": [
+        "contratto payable senza funzione di withdraw"
+      ],
+      "slither_detectors": [
+        "locked-ether"
+      ],
       "dynamic_check": "deposita ETH e verifica che non sia prelevabile",
       "poc_strategy": "fondi permanentemente bloccati (self-DoS)",
       "remediation": "aggiungere withdraw o rimuovere payable",
@@ -334,8 +428,12 @@
       "class": "static",
       "severity": "high",
       "swc": null,
-      "static_signals": ["modifier che su alcuni path non esegue _;"],
-      "slither_detectors": ["incorrect-modifier"],
+      "static_signals": [
+        "modifier che su alcuni path non esegue _;"
+      ],
+      "slither_detectors": [
+        "incorrect-modifier"
+      ],
       "dynamic_check": "percorri il ramo in cui il modifier non blocca",
       "poc_strategy": "il controllo viene saltato silenziosamente",
       "remediation": "garantire _; o revert su ogni percorso",
@@ -347,8 +445,12 @@
       "class": "static",
       "severity": "low",
       "swc": "SWC-111",
-      "static_signals": ["suicide, sha3, block.blockhash, var, throw, callcode"],
-      "slither_detectors": ["deprecated-standards"],
+      "static_signals": [
+        "suicide, sha3, block.blockhash, var, throw, callcode"
+      ],
+      "slither_detectors": [
+        "deprecated-standards"
+      ],
       "dynamic_check": null,
       "poc_strategy": null,
       "remediation": "usare equivalenti moderni",
@@ -360,8 +462,13 @@
       "class": "static",
       "severity": "info",
       "swc": "SWC-103",
-      "static_signals": ["pragma solidity ^0.8.0 invece di versione fissa"],
-      "slither_detectors": ["solc-version", "pragma"],
+      "static_signals": [
+        "pragma solidity ^0.8.0 invece di versione fissa"
+      ],
+      "slither_detectors": [
+        "solc-version",
+        "pragma"
+      ],
       "dynamic_check": null,
       "poc_strategy": null,
       "remediation": "fissare una versione testata del compilatore",
@@ -373,7 +480,9 @@
       "class": "static",
       "severity": "low",
       "swc": "SWC-100",
-      "static_signals": ["funzioni/variabili senza specificatore di visibilita"],
+      "static_signals": [
+        "funzioni/variabili senza specificatore di visibilita"
+      ],
       "slither_detectors": [],
       "dynamic_check": null,
       "poc_strategy": "funzioni public per default nelle vecchie versioni",
@@ -386,8 +495,13 @@
       "class": "static",
       "severity": "low",
       "swc": "SWC-119",
-      "static_signals": ["variabile locale/parametro con lo stesso nome di una di stato"],
-      "slither_detectors": ["shadowing-state", "shadowing-local"],
+      "static_signals": [
+        "variabile locale/parametro con lo stesso nome di una di stato"
+      ],
+      "slither_detectors": [
+        "shadowing-state",
+        "shadowing-local"
+      ],
       "dynamic_check": null,
       "poc_strategy": "logica che agisce sulla variabile sbagliata",
       "remediation": "rinominare; evitare collisioni",
@@ -399,8 +513,13 @@
       "class": "static",
       "severity": "info",
       "swc": null,
-      "static_signals": ["cambi di owner/parametri senza emit"],
-      "slither_detectors": ["events-access", "events-maths"],
+      "static_signals": [
+        "cambi di owner/parametri senza emit"
+      ],
+      "slither_detectors": [
+        "events-access",
+        "events-maths"
+      ],
       "dynamic_check": null,
       "poc_strategy": null,
       "remediation": "emettere eventi per monitorabilita",
@@ -412,7 +531,9 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": "SWC-126",
-      "static_signals": ["call esterna di cui si ignora il gas / si copia il returndata"],
+      "static_signals": [
+        "call esterna di cui si ignora il gas / si copia il returndata"
+      ],
       "slither_detectors": [],
       "dynamic_check": "callee che consuma gas o restituisce dati enormi (returnbomb)",
       "poc_strategy": "blocca o fa fallire il chiamante con un returndata gigante",
@@ -425,7 +546,9 @@
       "class": "dynamic",
       "severity": "critical",
       "swc": null,
-      "static_signals": ["getReserves()/balanceOf come fonte di prezzo"],
+      "static_signals": [
+        "getReserves()/balanceOf come fonte di prezzo"
+      ],
       "slither_detectors": [],
       "dynamic_check": "fork; flash loan per spostare il prezzo spot in un blocco",
       "poc_strategy": "swap enorme -> borrow sovrastimato -> swap inverso -> profitto",
@@ -438,7 +561,9 @@
       "class": "dynamic",
       "severity": "critical",
       "swc": null,
-      "static_signals": ["logica che dipende da saldi/prezzi manipolabili in una tx atomica"],
+      "static_signals": [
+        "logica che dipende da saldi/prezzi manipolabili in una tx atomica"
+      ],
       "slither_detectors": [],
       "dynamic_check": "fork; prendi flash loan, manipola stato, estrai, rimborsa",
       "poc_strategy": "catena atomica di manipolazione dentro onFlashLoan",
@@ -451,7 +576,9 @@
       "class": "dynamic",
       "severity": "critical",
       "swc": null,
-      "static_signals": ["potere di voto da balanceOf corrente invece che da snapshot"],
+      "static_signals": [
+        "potere di voto da balanceOf corrente invece che da snapshot"
+      ],
       "slither_detectors": [],
       "dynamic_check": "fork; prendi in prestito token di governance per un blocco e vota",
       "poc_strategy": "flash loan -> quorum -> proposta malevola (caso Beanstalk 2022)",
@@ -464,7 +591,10 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-114",
-      "static_signals": ["swap con amountOutMin=0", "operazioni price-sensitive in mempool pubblica"],
+      "static_signals": [
+        "swap con amountOutMin=0",
+        "operazioni price-sensitive in mempool pubblica"
+      ],
       "slither_detectors": [],
       "dynamic_check": "simula una tx avversaria prima e dopo quella della vittima",
       "poc_strategy": "compra prima, vendi dopo attorno alla tx vittima",
@@ -477,7 +607,9 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-114",
-      "static_signals": ["router.swap... con minOut 0 e deadline=block.timestamp"],
+      "static_signals": [
+        "router.swap... con minOut 0 e deadline=block.timestamp"
+      ],
       "slither_detectors": [],
       "dynamic_check": "sandwich garantito sulla tx",
       "poc_strategy": "estrazione di valore via sandwich",
@@ -490,7 +622,9 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": "SWC-114",
-      "static_signals": ["approve() che sovrascrive un'allowance esistente non nulla"],
+      "static_signals": [
+        "approve() che sovrascrive un'allowance esistente non nulla"
+      ],
       "slither_detectors": [],
       "dynamic_check": "spende la vecchia allowance prima e la nuova dopo (front-run)",
       "poc_strategy": "doppia spesa dell'allowance",
@@ -503,12 +637,14 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["shares = assets * supply / totalAssets con arrotondamento a difetto"],
+      "static_signals": [
+        "shares = assets * supply / totalAssets con arrotondamento a difetto"
+      ],
       "slither_detectors": [],
       "dynamic_check": "deposita 1 wei, dona token al vault, la vittima riceve 0 share",
       "poc_strategy": "front-run del primo deposito e furto per arrotondamento",
       "remediation": "virtual shares/decimals offset (OZ ERC4626), dead shares, deposito minimo",
-      "example": null
+      "example": "examples/vulnerable/InflationVault.sol"
     },
     {
       "slug": "fee-on-transfer-rebasing",
@@ -516,7 +652,9 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["balances += amount dopo transferFrom senza misurare il ricevuto"],
+      "static_signals": [
+        "balances += amount dopo transferFrom senza misurare il ricevuto"
+      ],
       "slither_detectors": [],
       "dynamic_check": "usa un token con fee del 2%; contabilita sovrastimata",
       "poc_strategy": "disallineamento tra accredito interno e saldo reale",
@@ -529,7 +667,9 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["logica basata su address(this).balance esatto"],
+      "static_signals": [
+        "logica basata su address(this).balance esatto"
+      ],
       "slither_detectors": [],
       "dynamic_check": "selfdestruct o pre-finanziamento inviano ETH non contabilizzato",
       "poc_strategy": "rompe invarianti di contabilita (EIP-6780: selfdestruct invia comunque)",
@@ -542,8 +682,12 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["funzione payable in loop o multicall delegatecall che rilegge msg.value"],
-      "slither_detectors": ["msg-value-loop"],
+      "static_signals": [
+        "funzione payable in loop o multicall delegatecall che rilegge msg.value"
+      ],
+      "slither_detectors": [
+        "msg-value-loop"
+      ],
       "dynamic_check": "lo stesso msg.value conteggiato N volte",
       "poc_strategy": "paga una volta, ottieni N (caso Sushi MISO 2021)",
       "remediation": "non usare msg.value in loop; sommare esplicitamente",
@@ -555,7 +699,9 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["require(msg.sender.code.length == 0) come difesa"],
+      "static_signals": [
+        "require(msg.sender.code.length == 0) come difesa"
+      ],
       "slither_detectors": [],
       "dynamic_check": "un contratto chiama dal proprio constructor (code.length == 0)",
       "poc_strategy": "bypass del gate 'solo EOA'",
@@ -568,8 +714,12 @@
       "class": "dynamic",
       "severity": "low",
       "swc": "SWC-116",
-      "static_signals": ["block.timestamp usato per esiti sensibili al secondo"],
-      "slither_detectors": ["timestamp"],
+      "static_signals": [
+        "block.timestamp usato per esiti sensibili al secondo"
+      ],
+      "slither_detectors": [
+        "timestamp"
+      ],
       "dynamic_check": "il validatore puo spostare il timestamp di qualche secondo",
       "poc_strategy": "manipolazione marginale degli esiti temporali",
       "remediation": "tolleranze ampie; non usare per randomness",
@@ -581,8 +731,13 @@
       "class": "static",
       "severity": "high",
       "swc": null,
-      "static_signals": ["funzione di upgrade senza timelock/multisig", "layout non gestito tra versioni"],
-      "slither_detectors": ["unprotected-upgradeable"],
+      "static_signals": [
+        "funzione di upgrade senza timelock/multisig",
+        "layout non gestito tra versioni"
+      ],
+      "slither_detectors": [
+        "unprotected-upgradeable"
+      ],
       "dynamic_check": "upgrade a un'implementazione malevola / collisione layout su upgrade",
       "poc_strategy": "chi controlla l'upgrade puo sostituire la logica e rubare",
       "remediation": "timelock + multisig, controllo layout (OZ Upgrades), UUPS con _authorizeUpgrade",
@@ -594,7 +749,9 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["owner EOA che puo mint/pausa/preleva/upgrade senza limiti"],
+      "static_signals": [
+        "owner EOA che puo mint/pausa/preleva/upgrade senza limiti"
+      ],
       "slither_detectors": [],
       "dynamic_check": null,
       "poc_strategy": "una singola chiave compromessa svuota il protocollo",
@@ -607,7 +764,9 @@
       "class": "blockchain",
       "severity": "critical",
       "swc": null,
-      "static_signals": ["accettazione di messaggi/root senza verifica robusta delle firme dei validatori"],
+      "static_signals": [
+        "accettazione di messaggi/root senza verifica robusta delle firme dei validatori"
+      ],
       "slither_detectors": [],
       "dynamic_check": "forgia un messaggio con root/firma non valida accettata",
       "poc_strategy": "root zero accettata (Nomad 2022) / verifica firme aggirata (Wormhole 2022)",
@@ -620,7 +779,9 @@
       "class": "blockchain",
       "severity": "high",
       "swc": null,
-      "static_signals": ["firme/messaggi senza chainid nel dominio"],
+      "static_signals": [
+        "firme/messaggi senza chainid nel dominio"
+      ],
       "slither_detectors": [],
       "dynamic_check": "riusa su chain B un messaggio valido su chain A",
       "poc_strategy": "replica dell'azione su piu chain",
@@ -633,7 +794,9 @@
       "class": "blockchain",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["lettura oracolo su L2 senza check del sequencer uptime feed"],
+      "static_signals": [
+        "lettura oracolo su L2 senza check del sequencer uptime feed"
+      ],
       "slither_detectors": [],
       "dynamic_check": "prezzi stantii durante downtime del sequencer",
       "poc_strategy": "liquidazioni/prezzi errati durante il ripristino",
@@ -646,7 +809,10 @@
       "class": "blockchain",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["azioni irreversibili basate su conferme recenti", "address predetto da CREATE"],
+      "static_signals": [
+        "azioni irreversibili basate su conferme recenti",
+        "address predetto da CREATE"
+      ],
       "slither_detectors": [],
       "dynamic_check": "un reorg annulla il deposito ma non l'azione dipendente",
       "poc_strategy": "sfrutta la riorganizzazione della catena tra deposito e azione",
@@ -659,7 +825,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["latestRoundData() senza check di updatedAt / answeredInRound"],
+      "static_signals": [
+        "latestRoundData() senza check di updatedAt / answeredInRound"
+      ],
       "slither_detectors": [],
       "dynamic_check": "forza un prezzo vecchio e verifica che venga usato",
       "poc_strategy": "liquidazioni/prestiti su prezzo non aggiornato",
@@ -672,8 +840,12 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-107",
-      "static_signals": ["stato condiviso tra piu contratti aggiornato dopo una external call"],
-      "slither_detectors": ["reentrancy-eth"],
+      "static_signals": [
+        "stato condiviso tra piu contratti aggiornato dopo una external call"
+      ],
+      "slither_detectors": [
+        "reentrancy-eth"
+      ],
       "dynamic_check": "rientra in un contratto B collegato mentre A e in stato intermedio",
       "poc_strategy": "sfrutta l'inconsistenza di stato tra due contratti cooperanti",
       "remediation": "guardia condivisa / lock a livello di sistema",
@@ -685,7 +857,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-107",
-      "static_signals": ["uso di token ERC777 con callback in un flusso non protetto"],
+      "static_signals": [
+        "uso di token ERC777 con callback in un flusso non protetto"
+      ],
       "slither_detectors": [],
       "dynamic_check": "il callback tokensReceived rientra prima dell'aggiornamento di stato",
       "poc_strategy": "token ERC777 malevolo che rientra nel transfer (caso imBTC/Uniswap)",
@@ -698,7 +872,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-107",
-      "static_signals": ["_safeMint/safeTransferFrom prima di aggiornare stato/contatori"],
+      "static_signals": [
+        "_safeMint/safeTransferFrom prima di aggiornare stato/contatori"
+      ],
       "slither_detectors": [],
       "dynamic_check": "il receiver rientra nella mint durante onERC721Received",
       "poc_strategy": "mint multipla oltre il limite per-utente durante il callback",
@@ -711,8 +887,12 @@
       "class": "static",
       "severity": "critical",
       "swc": "SWC-124",
-      "static_signals": ["indice/slot di storage controllato dall'utente in una scrittura"],
-      "slither_detectors": ["controlled-array-length"],
+      "static_signals": [
+        "indice/slot di storage controllato dall'utente in una scrittura"
+      ],
+      "slither_detectors": [
+        "controlled-array-length"
+      ],
       "dynamic_check": "scrivi su uno slot che mappa a owner/variabili critiche",
       "poc_strategy": "manipola la lunghezza di un array per sovrascrivere slot sensibili",
       "remediation": "validare indici/slot; evitare assembly non necessario",
@@ -724,7 +904,9 @@
       "class": "static",
       "severity": "critical",
       "swc": null,
-      "static_signals": ["funzione mint senza access control o senza cap"],
+      "static_signals": [
+        "funzione mint senza access control o senza cap"
+      ],
       "slither_detectors": [],
       "dynamic_check": "chiama mint da indirizzo random / oltre il supply massimo",
       "poc_strategy": "conia token infiniti e vendili (caso Cover/Paid Network)",
@@ -737,7 +919,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["prelievo basato su contabilita che puo divergere dagli asset reali"],
+      "static_signals": [
+        "prelievo basato su contabilita che puo divergere dagli asset reali"
+      ],
       "slither_detectors": [],
       "dynamic_check": "preleva piu di quanto depositato sfruttando errori di contabilita",
       "poc_strategy": "estrai valore oltre la propria quota",
@@ -750,12 +934,14 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["uso di token.balanceOf(this) come stato invece di contabilita interna"],
+      "static_signals": [
+        "uso di token.balanceOf(this) come stato invece di contabilita interna"
+      ],
       "slither_detectors": [],
       "dynamic_check": "invia token direttamente al contratto per alterare i calcoli",
       "poc_strategy": "donazione che gonfia il valore di una share / rompe un'invariante",
       "remediation": "contabilita interna; non fidarsi di balanceOf",
-      "example": null
+      "example": "examples/vulnerable/InflationVault.sol"
     },
     {
       "slug": "lp-token-price-manipulation",
@@ -763,7 +949,9 @@
       "class": "dynamic",
       "severity": "critical",
       "swc": null,
-      "static_signals": ["prezzo di un LP token da getReserves/get_virtual_price durante interazioni"],
+      "static_signals": [
+        "prezzo di un LP token da getReserves/get_virtual_price durante interazioni"
+      ],
       "slither_detectors": [],
       "dynamic_check": "fork; manipola le reserve e leggi un prezzo LP falsato (anche read-only reentrancy)",
       "poc_strategy": "gonfia il valore del collaterale LP e prendi in prestito in eccesso",
@@ -776,7 +964,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["pool/vault appena creato con liquidita nulla o minima"],
+      "static_signals": [
+        "pool/vault appena creato con liquidita nulla o minima"
+      ],
       "slither_detectors": [],
       "dynamic_check": "sii il primo fornitore e manipola il rapporto iniziale",
       "poc_strategy": "imposta un rapporto estremo per danneggiare i depositanti successivi",
@@ -789,7 +979,9 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["distribuzione fee proporzionale alla liquidita istantanea"],
+      "static_signals": [
+        "distribuzione fee proporzionale alla liquidita istantanea"
+      ],
       "slither_detectors": [],
       "dynamic_check": "aggiungi liquidita subito prima di uno swap e toglila subito dopo",
       "poc_strategy": "cattura le fee di uno swap senza rischio di mercato",
@@ -802,7 +994,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["prezzo da un pool con poca liquidita / poco volume"],
+      "static_signals": [
+        "prezzo da un pool con poca liquidita / poco volume"
+      ],
       "slither_detectors": [],
       "dynamic_check": "sposta il prezzo con capitale modesto (senza flash loan)",
       "poc_strategy": "manipolazione economica di un oracolo sottile",
@@ -815,7 +1009,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["soglie/incentivi di liquidazione calcolati in modo errato"],
+      "static_signals": [
+        "soglie/incentivi di liquidazione calcolati in modo errato"
+      ],
       "slither_detectors": [],
       "dynamic_check": "posizione che non si puo liquidare o liquidabile ingiustamente",
       "poc_strategy": "estrai valore dal bonus di liquidazione o blocca le liquidazioni",
@@ -828,7 +1024,9 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["indice di accrual aggiornato in modo incoerente"],
+      "static_signals": [
+        "indice di accrual aggiornato in modo incoerente"
+      ],
       "slither_detectors": [],
       "dynamic_check": "deposita/preleva attorno all'update per catturare reward non dovute",
       "poc_strategy": "front-run della distribuzione reward",
@@ -841,7 +1039,9 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-121",
-      "static_signals": ["permit() senza nonce/deadline corretti o senza fallback al fallimento"],
+      "static_signals": [
+        "permit() senza nonce/deadline corretti o senza fallback al fallimento"
+      ],
       "slither_detectors": [],
       "dynamic_check": "riusa un permit o sfruttane il fallimento silenzioso (DoS via front-run del permit)",
       "poc_strategy": "replay del permit o griefing che annulla il permit della vittima",
@@ -854,7 +1054,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["token con due indirizzi (proxy+legacy) in una whitelist/sweeper"],
+      "static_signals": [
+        "token con due indirizzi (proxy+legacy) in una whitelist/sweeper"
+      ],
       "slither_detectors": [],
       "dynamic_check": "usa l'entry point alternativo per aggirare un check sul token",
       "poc_strategy": "sweep/drain tramite il secondo indirizzo (caso TUSD/Compound)",
@@ -867,8 +1069,12 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["uso dell'interfaccia IERC20 con token come USDT che non ritorna bool"],
-      "slither_detectors": ["unchecked-transfer"],
+      "static_signals": [
+        "uso dell'interfaccia IERC20 con token come USDT che non ritorna bool"
+      ],
+      "slither_detectors": [
+        "unchecked-transfer"
+      ],
       "dynamic_check": "chiama transfer su un token che non ritorna bool -> revert",
       "poc_strategy": "integrazione che si rompe o si blocca con token non standard",
       "remediation": "SafeERC20 di OpenZeppelin",
@@ -880,7 +1086,9 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["calcoli che assumono 18 decimali (es. USDC ha 6)"],
+      "static_signals": [
+        "calcoli che assumono 18 decimali (es. USDC ha 6)"
+      ],
       "slither_detectors": [],
       "dynamic_check": "usa un token a 6 decimali e osserva errori di scala",
       "poc_strategy": "sotto/sovrastima di valore per scala errata",
@@ -893,8 +1101,12 @@
       "class": "static",
       "severity": "critical",
       "swc": null,
-      "static_signals": ["implementazione UUPS senza _disableInitializers nel constructor"],
-      "slither_detectors": ["unprotected-upgradeable"],
+      "static_signals": [
+        "implementazione UUPS senza _disableInitializers nel constructor"
+      ],
+      "slither_detectors": [
+        "unprotected-upgradeable"
+      ],
       "dynamic_check": "inizializza l'implementazione, diventa admin e chiama upgradeToAndCall",
       "poc_strategy": "selfdestruct dell'implementazione -> brick del proxy (caso Parity-like)",
       "remediation": "_disableInitializers() nel constructor dell'implementazione",
@@ -906,7 +1118,9 @@
       "class": "static",
       "severity": "high",
       "swc": null,
-      "static_signals": ["funzioni del proxy con selector che collidono con l'implementazione"],
+      "static_signals": [
+        "funzioni del proxy con selector che collidono con l'implementazione"
+      ],
       "slither_detectors": [],
       "dynamic_check": "una chiamata destinata all'impl viene intercettata dal proxy",
       "poc_strategy": "dirottamento di funzione per collisione a 4 byte",
@@ -919,7 +1133,9 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["contratto base upgradeable senza uint256[__gap]"],
+      "static_signals": [
+        "contratto base upgradeable senza uint256[__gap]"
+      ],
       "slither_detectors": [],
       "dynamic_check": "un upgrade che aggiunge variabili rompe il layout dei figli",
       "poc_strategy": "corruzione di storage dopo un upgrade",
@@ -932,7 +1148,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": null,
-      "static_signals": ["funzioni privilegiate che aggirano il timelock della governance"],
+      "static_signals": [
+        "funzioni privilegiate che aggirano il timelock della governance"
+      ],
       "slither_detectors": [],
       "dynamic_check": "esegui un'azione admin senza attendere il delay",
       "poc_strategy": "percorso alternativo che non passa dal timelock",
@@ -945,8 +1163,12 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-107",
-      "static_signals": ["execute() che chiama target esterni senza guardia"],
-      "slither_detectors": ["reentrancy-eth"],
+      "static_signals": [
+        "execute() che chiama target esterni senza guardia"
+      ],
+      "slither_detectors": [
+        "reentrancy-eth"
+      ],
       "dynamic_check": "una proposta rientra per rieseguirsi o alterare lo stato di voto",
       "poc_strategy": "doppia esecuzione o manipolazione durante l'execute",
       "remediation": "nonReentrant; marcare la proposta eseguita prima della call",
@@ -958,7 +1180,9 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["potere di voto sommato sia al delegante sia al delegato"],
+      "static_signals": [
+        "potere di voto sommato sia al delegante sia al delegato"
+      ],
       "slither_detectors": [],
       "dynamic_check": "trasferisci token dopo lo snapshot e rivota",
       "poc_strategy": "gonfia il peso di voto oltre il saldo reale",
@@ -971,7 +1195,9 @@
       "class": "dynamic",
       "severity": "high",
       "swc": "SWC-114",
-      "static_signals": ["deploy e initialize in transazioni separate"],
+      "static_signals": [
+        "deploy e initialize in transazioni separate"
+      ],
       "slither_detectors": [],
       "dynamic_check": "un bot chiama initialize() tra il deploy e la init legittima",
       "poc_strategy": "l'attaccante si inizializza come owner del contratto appena deployato",
@@ -984,7 +1210,9 @@
       "class": "blockchain",
       "severity": "high",
       "swc": null,
-      "static_signals": ["dipendenza dall'immutabilita del bytecode a un indirizzo CREATE2"],
+      "static_signals": [
+        "dipendenza dall'immutabilita del bytecode a un indirizzo CREATE2"
+      ],
       "slither_detectors": [],
       "dynamic_check": "selfdestruct e ridistribuzione di bytecode diverso allo stesso indirizzo",
       "poc_strategy": "sostituisci la logica dietro un indirizzo ritenuto fidato (pre-Cancun)",
@@ -997,8 +1225,12 @@
       "class": "dynamic",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["loop di delegatecall su funzioni payable"],
-      "slither_detectors": ["delegatecall-loop"],
+      "static_signals": [
+        "loop di delegatecall su funzioni payable"
+      ],
+      "slither_detectors": [
+        "delegatecall-loop"
+      ],
       "dynamic_check": "msg.value riletto a ogni iterazione",
       "poc_strategy": "riuso del valore in una multicall",
       "remediation": "evitare payable in multicall delegatecall",
@@ -1010,7 +1242,9 @@
       "class": "static",
       "severity": "high",
       "swc": null,
-      "static_signals": ["struct/array in memory modificata attesa in storage (o viceversa)"],
+      "static_signals": [
+        "struct/array in memory modificata attesa in storage (o viceversa)"
+      ],
       "slither_detectors": [],
       "dynamic_check": "le modifiche non persistono o persistono inaspettatamente",
       "poc_strategy": "logica che agisce su una copia invece che sullo stato",
@@ -1023,7 +1257,9 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["delete di una struct che contiene un mapping"],
+      "static_signals": [
+        "delete di una struct che contiene un mapping"
+      ],
       "slither_detectors": [],
       "dynamic_check": "il mapping interno resta popolato dopo il delete",
       "poc_strategy": "stato 'cancellato' ancora leggibile/sfruttabile",
@@ -1036,7 +1272,9 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["funzioni con piu array di input senza require di uguale lunghezza"],
+      "static_signals": [
+        "funzioni con piu array di input senza require di uguale lunghezza"
+      ],
       "slither_detectors": [],
       "dynamic_check": "passa array di lunghezze diverse e osserva comportamenti errati",
       "poc_strategy": "disallineamento tra indirizzi e importi",
@@ -1049,7 +1287,9 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["assembly che non pulisce i bit alti di tipi piccoli/address"],
+      "static_signals": [
+        "assembly che non pulisce i bit alti di tipi piccoli/address"
+      ],
       "slither_detectors": [],
       "dynamic_check": "input con bit alti non nulli aggira i confronti",
       "poc_strategy": "bypass di un check su address/uint piccoli",
@@ -1062,8 +1302,12 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["blocchi assembly che scrivono in memoria senza rispettare il modello"],
-      "slither_detectors": ["assembly"],
+      "static_signals": [
+        "blocchi assembly che scrivono in memoria senza rispettare il modello"
+      ],
+      "slither_detectors": [
+        "assembly"
+      ],
       "dynamic_check": "corruzione di memoria con ottimizzatore via-IR",
       "poc_strategy": "comportamento indefinito sfruttabile",
       "remediation": "annotare /// @solidity memory-safe-assembly e rispettarlo",
@@ -1075,7 +1319,9 @@
       "class": "static",
       "severity": "high",
       "swc": "SWC-127",
-      "static_signals": ["assegnazione di puntatori a funzione da dati non fidati"],
+      "static_signals": [
+        "assegnazione di puntatori a funzione da dati non fidati"
+      ],
       "slither_detectors": [],
       "dynamic_check": "forza un jump a un offset controllato",
       "poc_strategy": "esecuzione di codice fuori flusso",
@@ -1088,7 +1334,9 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-125",
-      "static_signals": ["ordine di ereditarieta che altera l'override atteso"],
+      "static_signals": [
+        "ordine di ereditarieta che altera l'override atteso"
+      ],
       "slither_detectors": [],
       "dynamic_check": "una funzione override chiama l'implementazione sbagliata",
       "poc_strategy": "bypass di un controllo per linearizzazione errata",
@@ -1101,7 +1349,9 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-129",
-      "static_signals": ["=+, =-, confronto == dove serve assegnazione"],
+      "static_signals": [
+        "=+, =-, confronto == dove serve assegnazione"
+      ],
       "slither_detectors": [],
       "dynamic_check": "la variabile non si accumula come previsto",
       "poc_strategy": "contabilita errata sfruttabile",
@@ -1114,8 +1364,12 @@
       "class": "static",
       "severity": "low",
       "swc": "SWC-130",
-      "static_signals": ["presenza del carattere U+202E nel sorgente"],
-      "slither_detectors": ["rtlo"],
+      "static_signals": [
+        "presenza del carattere U+202E nel sorgente"
+      ],
+      "slither_detectors": [
+        "rtlo"
+      ],
       "dynamic_check": null,
       "poc_strategy": "ordine di argomenti ingannevole alla lettura",
       "remediation": "vietare caratteri di controllo nel sorgente",
@@ -1127,12 +1381,14 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-134",
-      "static_signals": ["transfer/send (2300 gas) o call{gas: N} fisso"],
+      "static_signals": [
+        "transfer/send (2300 gas) o call{gas: N} fisso"
+      ],
       "slither_detectors": [],
       "dynamic_check": "il destinatario con fallback costoso fa fallire il trasferimento",
       "poc_strategy": "DoS su contratti con receive() non banale",
       "remediation": "usare call senza limite di gas + check + nonReentrant",
-      "example": null
+      "example": "examples/vulnerable/KingOfEther.sol"
     },
     {
       "slug": "onchain-secret",
@@ -1140,7 +1396,9 @@
       "class": "static",
       "severity": "medium",
       "swc": "SWC-136",
-      "static_signals": ["variabili private usate come segreto (password, seed)"],
+      "static_signals": [
+        "variabili private usate come segreto (password, seed)"
+      ],
       "slither_detectors": [],
       "dynamic_check": "leggi lo slot di storage: private non significa segreto",
       "poc_strategy": "estrai il 'segreto' dallo storage pubblico",
@@ -1153,8 +1411,12 @@
       "class": "static",
       "severity": "info",
       "swc": "SWC-102",
-      "static_signals": ["pragma a versione con bug noti del compilatore"],
-      "slither_detectors": ["solc-version"],
+      "static_signals": [
+        "pragma a versione con bug noti del compilatore"
+      ],
+      "slither_detectors": [
+        "solc-version"
+      ],
       "dynamic_check": null,
       "poc_strategy": null,
       "remediation": "usare una versione recente e stabile",
@@ -1166,7 +1428,9 @@
       "class": "static",
       "severity": "low",
       "swc": "SWC-110",
-      "static_signals": ["assert usato per validare input invece di require"],
+      "static_signals": [
+        "assert usato per validare input invece di require"
+      ],
       "slither_detectors": [],
       "dynamic_check": "input che viola l'assert (Panic) consumando gas",
       "poc_strategy": "DoS/condizione inattesa",
@@ -1179,7 +1443,9 @@
       "class": "static",
       "severity": "info",
       "swc": "SWC-123",
-      "static_signals": ["require su una condizione che non puo essere vera/falsa come atteso"],
+      "static_signals": [
+        "require su una condizione che non puo essere vera/falsa come atteso"
+      ],
       "slither_detectors": [],
       "dynamic_check": "funzione sempre in revert o mai protetta",
       "poc_strategy": "DoS o controllo assente",
@@ -1192,7 +1458,9 @@
       "class": "static",
       "severity": "info",
       "swc": "SWC-135",
-      "static_signals": ["espressioni/assegnazioni che non modificano lo stato previsto"],
+      "static_signals": [
+        "espressioni/assegnazioni che non modificano lo stato previsto"
+      ],
       "slither_detectors": [],
       "dynamic_check": "l'operazione attesa non avviene",
       "poc_strategy": "logica di sicurezza di fatto assente",
@@ -1205,8 +1473,13 @@
       "class": "static",
       "severity": "info",
       "swc": "SWC-131",
-      "static_signals": ["variabili dichiarate e mai usate, return ignorati"],
-      "slither_detectors": ["unused-state", "unused-return"],
+      "static_signals": [
+        "variabili dichiarate e mai usate, return ignorati"
+      ],
+      "slither_detectors": [
+        "unused-state",
+        "unused-return"
+      ],
       "dynamic_check": null,
       "poc_strategy": "possibile segnale di logica incompleta",
       "remediation": "rimuovere o usare; controllare i valori di ritorno",
@@ -1218,7 +1491,9 @@
       "class": "static",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["prezzo oracolo usato senza normalizzare i decimali del feed"],
+      "static_signals": [
+        "prezzo oracolo usato senza normalizzare i decimali del feed"
+      ],
       "slither_detectors": [],
       "dynamic_check": "feed a 8 decimali trattato come 18",
       "poc_strategy": "valore del collaterale sotto/sovrastimato di ordini di grandezza",
@@ -1231,7 +1506,9 @@
       "class": "static",
       "severity": "low",
       "swc": null,
-      "static_signals": ["logica basata su tx.gasprice o gasleft()"],
+      "static_signals": [
+        "logica basata su tx.gasprice o gasleft()"
+      ],
       "slither_detectors": [],
       "dynamic_check": "manipola gas price/limit per alterare l'esito",
       "poc_strategy": "gaming di rimborsi/ricompense legate al gas",
@@ -1244,7 +1521,9 @@
       "class": "blockchain",
       "severity": "high",
       "swc": null,
-      "static_signals": ["check su msg.sender invece che su xDomainMessageSender"],
+      "static_signals": [
+        "check su msg.sender invece che su xDomainMessageSender"
+      ],
       "slither_detectors": [],
       "dynamic_check": "un mittente arbitrario impersona un messaggio cross-domain",
       "poc_strategy": "falsifica l'origine di un messaggio tra L1 e L2",
@@ -1257,7 +1536,9 @@
       "class": "blockchain",
       "severity": "low",
       "swc": null,
-      "static_signals": ["assunzione di prelievi istantanei da un optimistic rollup"],
+      "static_signals": [
+        "assunzione di prelievi istantanei da un optimistic rollup"
+      ],
       "slither_detectors": [],
       "dynamic_check": "il periodo di challenge rende i fondi non disponibili",
       "poc_strategy": "assunzioni di liquidita errate durante il challenge window",
@@ -1270,7 +1551,9 @@
       "class": "blockchain",
       "severity": "medium",
       "swc": null,
-      "static_signals": ["dipendenza da inclusione tempestiva / ordine delle tx"],
+      "static_signals": [
+        "dipendenza da inclusione tempestiva / ordine delle tx"
+      ],
       "slither_detectors": [],
       "dynamic_check": "un validatore ritarda o riordina le tx a proprio vantaggio",
       "poc_strategy": "censura di liquidazioni/riscatti sensibili al tempo",
