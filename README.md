@@ -75,17 +75,19 @@ Riferimento leggibile completo: [`docs/VULNERABILITIES.md`](docs/VULNERABILITIES
 
 ---
 
-## Come farlo funzionare (quickstart)
+## Come farlo funzionare (quickstart, anche su un altro dispositivo)
 
-### 1. Prerequisiti
+### 1. Prerequisiti (installa solo ciò che ti serve)
 
-```bash
-# Foundry — il motore di esecuzione dei PoC
-curl -L https://foundry.paradigm.xyz | bash && foundryup
+| Vuoi fare... | Serve |
+|---|---|
+| **Sempre** (statica, CLI) | **Python 3.10+** |
+| Statica EVM con Slither (opzionale) | `pip install slither-analyzer` |
+| **Dinamico EVM** (fork, PoC) | **Foundry**: `curl -L https://foundry.paradigm.xyz \| bash && foundryup` |
+| **Dinamico Solana/NEAR** (logica, runtime SVM, fork) | **Rust/cargo**: `curl https://sh.rustup.rs -sSf \| sh` |
+| **Triage + PoC con LLM** | una **`ANTHROPIC_API_KEY`** |
 
-# Python 3.10+
-python3 --version
-```
+La **statica su tutte e 5 le famiglie** funziona con il solo Python (nessuna chiave, nessun tool).
 
 ### 2. Installazione
 
@@ -93,50 +95,62 @@ python3 --version
 git clone https://github.com/aletheiamanifesto/Blockchain-Audit-AF.git
 cd Blockchain-Audit-AF
 python -m venv .venv && source .venv/bin/activate
-pip install -e .                 # il framework + dipendenze
-pip install -e ".[static]"       # opzionale: Slither
+pip install -e ".[static]"       # framework + Slither (ometti [static] per il minimo)
 ```
 
-### 3. Configurazione
+### 3. Configurazione (`cp .env.example .env`)
+
+| Variabile | A cosa serve |
+|-----------|--------------|
+| `ANTHROPIC_API_KEY` | triage + generazione PoC (LLM); senza, gira solo lo scan statico |
+| `ETHERSCAN_API_KEY` | sorgente verificato via Etherscan (Sourcify è usato senza chiave) |
+| `RPC_URL_MAINNET` / `RPC_URL_SEPOLIA` / … | fork testing EVM per chain |
+| `RPC_URL_SOLANA` | fork locale Solana (default: mainnet pubblico) |
+| `BAAF_MAX_POC_ATTEMPTS` · `BAAF_FUZZ_RUNS` · `BAAF_INVARIANT_RUNS` | budget (default ragionevoli) |
+
+### 4. Uso — EVM (CLI)
 
 ```bash
-cp .env.example .env
-```
-Compila `.env`:
-| Variabile | A cosa serve | Obbligatoria? |
-|-----------|--------------|----------------|
-| `ANTHROPIC_API_KEY` | triage + generazione PoC (LLM) | sì, tranne in `--static-only` |
-| `ETHERSCAN_API_KEY` | scaricare il sorgente verificato | solo per `analyze <address>` |
-| `RPC_URL_MAINNET` | fork testing e lettura stato | consigliata per `analyze` |
-| `BAAF_MAX_POC_ATTEMPTS` | tentativi del loop PoC (default 4) | no |
-
-### 4. Uso
-
-```bash
-# A) Analisi statica di un file locale — NON richiede API key né Foundry
+# statica di un file locale (nessuna chiave/tool)
 baaf scan examples/vulnerable/Bank.sol --static-only
 
-# B) Pipeline completa su un file locale (serve ANTHROPIC_API_KEY + Foundry)
+# pipeline completa su file locale (serve ANTHROPIC_API_KEY + Foundry)
 baaf scan examples/vulnerable/Bank.sol
 
-# C) Contratto verificato on-chain, con fork testing
-baaf analyze 0xCONTRACT... --chain mainnet
+# contratto verificato on-chain (Ethereum, bsc, base, arbitrum, optimism, polygon, avalanche, sepolia)
+baaf analyze 0xCONTRACT... --chain ethereum
 ```
+Report in `reports/` (`<nome>.md` + `<nome>.json` + un `.t.sol` per ogni PoC confermato).
 
-I report finiscono in `reports/` (un JSON + un file `.t.sol` per ogni PoC confermato).
+### 5. Uso — multi-chain e fork Solana (API Python)
 
-### 5. Prova senza niente da configurare
-
-```bash
-# vede subito i detector a pattern al lavoro, zero dipendenze esterne
-baaf scan examples/vulnerable/UnprotectedVault.sol --static-only
+Statica non-EVM (Solana/Move/NEAR/Tron) via adattatore:
+```python
+from baaf.collector import load_local
+from baaf.adapters import adapter_for_chain
+ad = adapter_for_chain("solana")                    # svm | aptos/sui(move) | near(wasm) | tron
+hints = ad.static_analyze(load_local("programma.rs", exts=(".rs",)))
+```
+Fork locale Solana (richiede cargo; la prima build è lenta, usa `cache_dir`):
+```python
+ad = adapter_for_chain("solana")
+# clona bytecode + stato reali dalla mainnet ed esegue l'attacco offline in litesvm
+res = ad.run_fork_svm_exploit(
+    lib_rs=open("examples/multichain/solana/svm_exploit.rs").read(),
+    rpc_url="https://api.mainnet-beta.solana.com",
+    clone_program_ids=["MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"],
+    clone_state_pubkeys=["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"],
+    cache_dir=".svm-cache",   # riusa la compilazione dello stack Solana
+)
+print(res.compiled, res.passed)
 ```
 
 ### 6. Test
 
 ```bash
 pip install -e ".[dev]"
-pytest -q
+pytest -q                                   # suite veloce
+BAAF_SVM_TEST=1 BAAF_SVM_CACHE=.svm-cache pytest tests/test_fork_svm_exploit.py   # prove SVM (lente)
 ```
 
 ---
