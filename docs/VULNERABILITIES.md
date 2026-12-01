@@ -64,6 +64,7 @@ Generato da `src/baaf/knowledge/catalog.json` via `scripts/gen_vuln_doc.py`. Non
 - **Verifica dinamica:** chiama mint da indirizzo random / oltre il supply massimo
 - **Strategia PoC:** conia token infiniti e vendili (caso Cover/Paid Network)
 - **Correzione:** onlyMinter + cap; invarianti su totalSupply
+- **Esempio:** `examples/vulnerable/BrokenToken.sol`
 
 ### 🔴 Implementazione UUPS non inizializzata (`uninitialized-uups-impl`)
 - **Severità:** critical

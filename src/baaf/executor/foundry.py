@@ -68,11 +68,13 @@ class FoundryWorkspace:
     def write_test(self, filename: str, code: str) -> None:
         (self.root / "test" / filename).write_text(code, encoding="utf-8")
 
-    def run(self, match_test: str | None = None, fork_url: str | None = None,
-            fork_block: str | None = None) -> ForgeRunResult:
+    def run(self, match_test: str | None = None, match_path: str | None = None,
+            fork_url: str | None = None, fork_block: str | None = None) -> ForgeRunResult:
         cmd = ["forge", "test", "-vvv", "--trace", "off"]
         if match_test:
             cmd += ["--match-test", match_test]
+        if match_path:
+            cmd += ["--match-path", match_path]
         if fork_url:
             cmd += ["--fork-url", fork_url]
             if fork_block:

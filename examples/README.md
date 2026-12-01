@@ -45,3 +45,23 @@ forge test --match-path "examples/poc/*" -vvv
 
 Ogni `test_exploit()` termina con un'asserzione oggettiva (profitto dell'attaccante,
 vault svuotato, o DoS dimostrato): è il "ground truth" verso cui punta l'agente.
+
+## Invariant / fuzzing (`invariant/`)
+
+Oltre ai PoC mirati, il framework usa il **fuzzing a invarianti**: non costruisce
+un singolo exploit ma definisce una proprietà che deve sempre valere e lascia che
+Foundry provi sequenze casuali di transazioni finché la rompe.
+
+- `vulnerable/BrokenToken.sol` — token con bug di contabilità (`claimAirdrop`
+  conia saldo senza aggiornare `totalSupply`).
+- `invariant/BrokenToken.invariant.t.sol` — Handler + invariante
+  `sum(balanceOf) == totalSupply`.
+
+```bash
+forge test --match-path "examples/invariant/BrokenToken.invariant.t.sol" -vvv
+```
+
+Il fuzzer trova e **riduce** il controesempio alla singola chiamata `claimAirdrop()`.
+La libreria di invarianti generiche riusabili è in `src/baaf/agents/fuzzer.py`
+(`INVARIANT_TEMPLATES`): solvenza ETH/token, integrità del supply, debito vs
+collaterale, "nessun prelievo oltre il deposito", ecc.

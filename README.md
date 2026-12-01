@@ -141,14 +141,15 @@ src/baaf/
 ├── collector/    scraping: Etherscan + Sourcify + file locali
 ├── static/       slither_runner.py + patterns.py (regex offline)
 ├── knowledge/    catalog.json (98 vuln) + loader tipizzato
-├── agents/       planner.py (orchestratore) · triage.py · poc.py · llm.py
+├── agents/       planner.py · triage.py · poc.py · fuzzer.py · llm.py
 ├── executor/     foundry.py (workspace effimero, fork testing)
 ├── verifier/     invariant.py (cancello anti-falsi-positivi)
 ├── pipeline.py   orchestratore
 └── cli.py        `baaf scan` / `baaf analyze`
 examples/
-├── vulnerable/   7 contratti didattici (uno per classe principale)
-└── poc/          7 PoC di riferimento eseguibili con Foundry
+├── vulnerable/   8 contratti didattici (uno per classe principale)
+├── poc/          7 PoC di riferimento eseguibili con Foundry
+└── invariant/    harness di fuzzing (invariant testing)
 docs/   ARCHITECTURE · AGENTIC_DESIGN · VULNERABILITIES · EXISTING_TOOLS · ETHICS
 scripts/gen_vuln_doc.py   rigenera docs/VULNERABILITIES.md dal catalogo
 ```

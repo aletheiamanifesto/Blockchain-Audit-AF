@@ -15,7 +15,8 @@ deterministici + feedback di esecuzione reale + knowledge base evolutiva**.
 | Orchestrator / Planner | ✅ (deterministico, rule-based) | `agents/planner.py` |
 | Static Analysis Agent | ✅ | `static/` (Slither + pattern) |
 | Dynamic / Execution Agent | 🟡 (loop PoC Foundry) | `agents/poc.py`, `executor/` |
-| Symbolic / Formal Agent | ⬜ (Mythril/Halmos/Echidna) | roadmap |
+| Fuzzing / Invariant Agent | ✅ (invariant testing + parser) | `agents/fuzzer.py` |
+| Symbolic / Formal Agent | ⬜ (Mythril/Halmos) | roadmap |
 | Reasoning / Correlation Agent | 🟡 (triage LLM) | `agents/triage.py` |
 | Repair / Patch Agent | ⬜ | roadmap |
 | Reporter / Validator Agent | ✅ (verifica + report) | `verifier/`, `cli.py` |
@@ -43,7 +44,7 @@ che adatti il piano alla complessità del contratto, non solo ai detector.
 | Generazione + esecuzione PoC (Foundry) | ✅ `executor/foundry.py` |
 | Loop scrivi→esegui→correggi | ✅ `agents/poc.py` |
 | Fork testing mainnet/stati storici | 🟡 (supporto `--fork-url`) |
-| Property-based fuzzing (Echidna/Medusa/forge) | ⬜ |
+| Property-based fuzzing / invariant testing (forge) | ✅ `agents/fuzzer.py` + `examples/invariant/` |
 | Symbolic/concolic (Mythril/Manticore/Halmos) | ⬜ |
 | Generazione di invarianti/proprietà | ⬜ |
 | Validazione economica (profittabilità) | ✅ (invariante di profitto nel verifier) |

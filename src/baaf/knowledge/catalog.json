@@ -911,7 +911,7 @@
       "dynamic_check": "chiama mint da indirizzo random / oltre il supply massimo",
       "poc_strategy": "conia token infiniti e vendili (caso Cover/Paid Network)",
       "remediation": "onlyMinter + cap; invarianti su totalSupply",
-      "example": null
+      "example": "examples/vulnerable/BrokenToken.sol"
     },
     {
       "slug": "unbacked-redeem",
