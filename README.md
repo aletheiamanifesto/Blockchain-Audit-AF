@@ -161,6 +161,7 @@ design multi-agente e la roadmap vedi [`docs/AGENTIC_DESIGN.md`](docs/AGENTIC_DE
 I PoC di riferimento in [`examples/poc/`](examples/poc/) coprono reentrancy,
 access control, delegatecall/storage collision, ERC4626 inflation, signature
 replay, DoS push-payment e manipolazione oracolo. Vedi [`examples/README.md`](examples/README.md).
+Tutti e 7 **verificati `[PASS]`** con Foundry 1.5.1 (`forge test --match-path "examples/poc/*"`).
 
 ## Stato e limiti
 

