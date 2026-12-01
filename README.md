@@ -77,6 +77,21 @@ Riferimento leggibile completo: [`docs/VULNERABILITIES.md`](docs/VULNERABILITIES
 
 ## Come farlo funzionare (quickstart, anche su un altro dispositivo)
 
+### Setup automatico (il modo più rapido)
+
+```bash
+git clone https://github.com/aletheiamanifesto/Blockchain-Audit-AF.git
+cd Blockchain-Audit-AF
+./setup.sh                 # installa Python venv + Foundry + Rust + .env
+# varianti: ./setup.sh --minimal   (solo Python/statica)
+#           ./setup.sh --no-solana (salta Rust)   ./setup.sh --no-evm (salta Foundry)
+source .venv/bin/activate
+baaf scan examples/vulnerable/UnprotectedVault.sol --static-only
+```
+
+Lo script è idempotente e non blocca tutto se un'installazione opzionale fallisce.
+Se preferisci fare a mano, segui i passi qui sotto.
+
 ### 1. Prerequisiti (installa solo ciò che ti serve)
 
 | Vuoi fare... | Serve |
