@@ -19,6 +19,9 @@ con Foundry.
 Questo cancello deterministico elimina la maggior parte dei falsi positivi tipici
 degli auditor automatici basati su LLM.
 
+> 📐 Per il quadro completo del progetto — architettura, capacità verificate,
+> decisioni di design, limiti e roadmap — vedi **[`docs/DESIGN.md`](docs/DESIGN.md)**.
+
 ## Come funziona (la pipeline)
 
 ```
