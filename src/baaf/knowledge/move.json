@@ -1,0 +1,103 @@
+{
+  "version": "1.0.0",
+  "family": "move",
+  "note": "Vulnerabilita tipiche dei contratti Move (Aptos e Sui). Move ha sicurezza 'di nascita' sui tipi risorsa, quindi meno bug di certe classi EVM, ma ha i suoi.",
+  "entries": [
+    {
+      "slug": "missing-signer-check",
+      "title": "Autorita non verificata (signer)",
+      "class": "static",
+      "severity": "critical",
+      "static_signals": ["funzione entry che agisce su risorse altrui senza verificare signer::address_of"],
+      "slither_detectors": [],
+      "dynamic_check": "chiama la entry con un signer diverso dal proprietario",
+      "poc_strategy": "operazione privilegiata eseguita da un account non autorizzato",
+      "remediation": "verificare signer::address_of(account) == atteso; capability pattern",
+      "example": "examples/multichain/move/missing_signer.move"
+    },
+    {
+      "slug": "ability-misuse",
+      "title": "Ability errate (copy/drop/store/key)",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["struct con 'copy' o 'drop' su tipi che rappresentano valore/asset"],
+      "slither_detectors": [],
+      "dynamic_check": "duplica o scarta una risorsa di valore grazie all'ability errata",
+      "poc_strategy": "copia non autorizzata di un token/capability",
+      "remediation": "non dare 'copy'/'drop' a risorse di valore; solo 'store'/'key' dove serve",
+      "example": "examples/multichain/move/ability.move"
+    },
+    {
+      "slug": "public-entry-overexposed",
+      "title": "Funzione public/entry troppo esposta",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["public(friend) mancante; entry che espone operazioni interne"],
+      "slither_detectors": [],
+      "dynamic_check": "chiama direttamente una funzione che doveva essere interna",
+      "poc_strategy": "accesso diretto a logica sensibile",
+      "remediation": "visibilita minima: public(friend)/entry solo dove necessario",
+      "example": null
+    },
+    {
+      "slug": "arithmetic-overflow-move",
+      "title": "Overflow aritmetico",
+      "class": "static",
+      "severity": "medium",
+      "static_signals": ["operazioni su u64/u128 senza controlli dove l'abort non e desiderato"],
+      "slither_detectors": [],
+      "dynamic_check": "input che fa abortire o traboccare un calcolo",
+      "poc_strategy": "DoS via abort o errore di contabilita",
+      "remediation": "controlli espliciti; tipi adeguati (u128/u256)",
+      "example": null
+    },
+    {
+      "slug": "sui-object-ownership",
+      "title": "Ownership di oggetto non verificata (Sui)",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["funzione che consuma/trasferisce un oggetto senza verificarne il possesso"],
+      "slither_detectors": [],
+      "dynamic_check": "passa un oggetto condiviso/altrui dove serve il proprio",
+      "poc_strategy": "manipolazione di oggetti non posseduti",
+      "remediation": "modello a oggetti Sui corretto; transfer::public_transfer con vincoli",
+      "example": null
+    },
+    {
+      "slug": "generic-type-confusion",
+      "title": "Confusione di tipo generico",
+      "class": "static",
+      "severity": "medium",
+      "static_signals": ["uso di tipi generici <T> senza vincoli (phantom) adeguati"],
+      "slither_detectors": [],
+      "dynamic_check": "istanzia con un tipo inatteso per aggirare un controllo",
+      "poc_strategy": "bypass logico via tipo generico",
+      "remediation": "phantom type + vincoli; witness pattern",
+      "example": null
+    },
+    {
+      "slug": "unchecked-coin-merge-split",
+      "title": "Merge/split di Coin non validati",
+      "class": "static",
+      "severity": "medium",
+      "static_signals": ["operazioni su Coin<T> senza verificare importi/proprieta"],
+      "slither_detectors": [],
+      "dynamic_check": "split/merge che crea valore o scavalca limiti",
+      "poc_strategy": "contabilita errata sui Coin",
+      "remediation": "validare importi; usare le API standard con controlli",
+      "example": null
+    },
+    {
+      "slug": "capability-leak",
+      "title": "Capability esposta/trapelata",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["capability (es. MintCapability) restituita o memorizzata in modo accessibile"],
+      "slither_detectors": [],
+      "dynamic_check": "ottieni la capability e coniane/usane i poteri",
+      "poc_strategy": "furto di una capability privilegiata",
+      "remediation": "conservare le capability in risorse protette; non esporle",
+      "example": null
+    }
+  ]
+}

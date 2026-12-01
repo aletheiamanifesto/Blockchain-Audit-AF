@@ -12,17 +12,22 @@ from ..models import ContractSource
 TIMEOUT = 30
 
 
-def load_local(path: str | Path) -> ContractSource:
-    """Carica un contratto da un file o una cartella .sol locale."""
+def load_local(path: str | Path, exts: tuple[str, ...] = (".sol",)) -> ContractSource:
+    """Carica un contratto da un file o una cartella locale.
+
+    exts: estensioni da raccogliere in una cartella (default .sol; per le chain
+    non-EVM si passa es. (".rs",) o (".move",)). Un singolo file e sempre caricato.
+    """
     p = Path(path)
     files: dict[str, str] = {}
     if p.is_dir():
-        for sol in sorted(p.rglob("*.sol")):
-            files[str(sol.relative_to(p))] = sol.read_text(encoding="utf-8")
+        for ext in exts:
+            for f in sorted(p.rglob(f"*{ext}")):
+                files[str(f.relative_to(p))] = f.read_text(encoding="utf-8")
     else:
         files[p.name] = p.read_text(encoding="utf-8")
     if not files:
-        raise FileNotFoundError(f"Nessun .sol trovato in {p}")
+        raise FileNotFoundError(f"Nessun file {exts} trovato in {p}")
     return ContractSource(name=p.stem, files=files)
 
 
@@ -80,19 +85,36 @@ def _parse_etherscan_source(raw: str) -> dict[str, str]:
     return {"Contract.sol": raw}
 
 
+def _resolve_chain_id(chain: str) -> int | None:
+    """Risolve il chain_id EVM: prima il registro multi-chain, poi i nomi storici."""
+    legacy = {"mainnet": 1, "sepolia": 11155111}
+    if chain in legacy:
+        return legacy[chain]
+    try:
+        from ..chains import Family, get_chain
+        c = get_chain(chain)
+        if c and c.family == Family.EVM:
+            return c.chain_id
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
 def _from_sourcify(address: str, chain: str) -> ContractSource:
-    chain_ids = {"mainnet": 1, "sepolia": 11155111}
-    cid = chain_ids.get(chain)
+    cid = _resolve_chain_id(chain)
     if cid is None:
-        raise ValueError(f"chain non supportata da Sourcify: {chain}")
-    base = f"https://sourcify.dev/server/files/any/{cid}/{address}"
-    resp = requests.get(base, timeout=TIMEOUT)
+        raise ValueError(f"chain EVM non risolvibile per Sourcify: {chain}")
+    # Sourcify v2 (il vecchio files/any e deprecato su alcune istanze)
+    url = f"https://sourcify.dev/server/v2/contract/{cid}/{address}?fields=sources"
+    resp = requests.get(url, timeout=TIMEOUT)
     resp.raise_for_status()
     payload = resp.json()
+    sources = payload.get("sources") or {}
     files: dict[str, str] = {}
-    for item in payload.get("files", []):
-        if item.get("name", "").endswith(".sol"):
-            files[item["name"]] = item.get("content", "")
+    for name, entry in sources.items():
+        content = entry.get("content", "") if isinstance(entry, dict) else str(entry)
+        if name.endswith(".sol"):
+            files[name] = content
     if not files:
         raise RuntimeError("nessun sorgente verificato su Sourcify")
     return ContractSource(name=address, address=address, chain=chain, files=files)

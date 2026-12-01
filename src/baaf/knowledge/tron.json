@@ -1,0 +1,55 @@
+{
+  "version": "1.0.0",
+  "family": "tvm",
+  "note": "Tron (TVM): quasi tutto il catalogo EVM vale (stesso Solidity). Qui solo le differenze specifiche di Tron da tenere a mente.",
+  "entries": [
+    {
+      "slug": "tron-address-format",
+      "title": "Confusione formato indirizzo (base58 vs hex)",
+      "class": "static",
+      "severity": "medium",
+      "static_signals": ["gestione di indirizzi che mescola formato Tron base58 (T...) e hex EVM (41...)"],
+      "slither_detectors": [],
+      "dynamic_check": "passa un indirizzo nel formato sbagliato a una funzione cross-tool",
+      "poc_strategy": "fondi inviati all'indirizzo errato per conversione sbagliata",
+      "remediation": "conversione esplicita base58<->hex; validare il formato",
+      "example": null
+    },
+    {
+      "slug": "tron-energy-dos",
+      "title": "DoS via esaurimento energy/bandwidth",
+      "class": "dynamic",
+      "severity": "medium",
+      "static_signals": ["operazioni costose in energy in un path critico"],
+      "slither_detectors": [],
+      "dynamic_check": "forza il consumo di energy fino al blocco dell'operazione",
+      "poc_strategy": "funzione resa inutilizzabile per costo energy",
+      "remediation": "limitare il costo; prevedere il modello energy nel design",
+      "example": null
+    },
+    {
+      "slug": "tron-transfer-semantics",
+      "title": "Semantica di transfer/call diversa dall'EVM",
+      "class": "static",
+      "severity": "medium",
+      "static_signals": ["assunzioni EVM su transfer()/call che differiscono sulla TVM"],
+      "slither_detectors": [],
+      "dynamic_check": "verifica il comportamento reale su nodo Tron",
+      "poc_strategy": "errori di gestione fondi per differenze TVM",
+      "remediation": "testare su Tron reale (TronBox/nodo), non assumere parita EVM",
+      "example": null
+    },
+    {
+      "slug": "tron-reuses-evm-catalog",
+      "title": "Riuso del catalogo EVM",
+      "class": "static",
+      "severity": "info",
+      "static_signals": ["i contratti Tron sono Solidity: valgono reentrancy, access control, ecc."],
+      "slither_detectors": [],
+      "dynamic_check": "applicare i detector EVM al sorgente Solidity Tron",
+      "poc_strategy": "le 98 classi EVM si applicano al codice sorgente",
+      "remediation": "come per EVM; attenzione alle 3 differenze qui sopra",
+      "example": null
+    }
+  ]
+}

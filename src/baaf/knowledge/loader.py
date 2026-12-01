@@ -26,9 +26,17 @@ class VulnEntry:
     example: str | None = None
 
 
-@lru_cache(maxsize=1)
-def catalog() -> list[VulnEntry]:
-    data = json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
+# Cataloghi per famiglia di motore (oltre a quello EVM di default).
+_FAMILY_FILES = {
+    "evm": "catalog.json",
+    "svm": "solana.json",
+    "move": "move.json",
+    "wasm": "near_wasm.json",
+    "tvm": "tron.json",
+}
+
+
+def _parse(data: dict) -> list[VulnEntry]:
     out: list[VulnEntry] = []
     for e in data["entries"]:
         out.append(
@@ -47,6 +55,25 @@ def catalog() -> list[VulnEntry]:
             )
         )
     return out
+
+
+@lru_cache(maxsize=8)
+def _load(filename: str) -> tuple[VulnEntry, ...]:
+    data = json.loads(Path(__file__).with_name(filename).read_text(encoding="utf-8"))
+    return tuple(_parse(data))
+
+
+def catalog() -> list[VulnEntry]:
+    """Catalogo EVM (default)."""
+    return list(_load("catalog.json"))
+
+
+def family_catalog(family: str) -> list[VulnEntry]:
+    """Catalogo per famiglia di motore: evm | svm | move | wasm | tvm."""
+    fname = _FAMILY_FILES.get(family.lower())
+    if not fname:
+        raise ValueError(f"famiglia senza catalogo: {family}")
+    return list(_load(fname))
 
 
 def entries_by_class(vuln_class: str) -> list[VulnEntry]:

@@ -1,0 +1,127 @@
+{
+  "version": "1.0.0",
+  "family": "svm",
+  "note": "Vulnerabilita tipiche dei programmi Solana (Rust/Anchor). class: static (dal codice) o dynamic (richiede esecuzione su validator/fuzzer).",
+  "entries": [
+    {
+      "slug": "missing-signer-check",
+      "title": "Controllo del firmatario mancante",
+      "class": "static",
+      "severity": "critical",
+      "static_signals": ["account usato come autorita senza is_signer / Signer<'info>"],
+      "slither_detectors": [],
+      "dynamic_check": "invoca l'istruzione con l'autorita non firmataria",
+      "poc_strategy": "chiunque passa un account altrui come 'authority' senza firmarne",
+      "remediation": "usare Signer<'info> (Anchor) o verificare account.is_signer",
+      "example": "examples/multichain/solana/missing_signer.rs"
+    },
+    {
+      "slug": "missing-owner-check",
+      "title": "Controllo del proprietario dell'account mancante",
+      "class": "static",
+      "severity": "critical",
+      "static_signals": ["deserializzazione di un account senza verificarne owner == program_id"],
+      "slither_detectors": [],
+      "dynamic_check": "passa un account posseduto da un altro programma",
+      "poc_strategy": "account contraffatto accettato come se fosse del programma",
+      "remediation": "verificare account.owner; in Anchor usare Account<'info, T> (controllo automatico)",
+      "example": "examples/multichain/solana/missing_owner.rs"
+    },
+    {
+      "slug": "account-confusion",
+      "title": "Confusione di tipo account (type cosplay)",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["struct account senza discriminator / tag di tipo"],
+      "slither_detectors": [],
+      "dynamic_check": "passa un account di tipo A dove si attende B (stesso layout)",
+      "poc_strategy": "riuso di un account di tipo diverso con layout compatibile",
+      "remediation": "discriminator (Anchor lo aggiunge), controllo esplicito del tipo",
+      "example": null
+    },
+    {
+      "slug": "pda-seeds-not-verified",
+      "title": "PDA/seeds non verificati",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["uso di un PDA senza vincolo seeds/bump o senza find_program_address"],
+      "slither_detectors": [],
+      "dynamic_check": "fornisci un PDA diverso da quello atteso",
+      "poc_strategy": "sostituzione del PDA per dirottare fondi/autorita",
+      "remediation": "vincoli seeds+bump (Anchor #[account(seeds=..., bump)]) e verifica",
+      "example": null
+    },
+    {
+      "slug": "arbitrary-cpi",
+      "title": "CPI verso programma arbitrario",
+      "class": "static",
+      "severity": "critical",
+      "static_signals": ["invoke/invoke_signed con program_id proveniente dagli account non verificato"],
+      "slither_detectors": [],
+      "dynamic_check": "passa un programma malevolo come target della CPI",
+      "poc_strategy": "esecuzione di codice arbitrario tramite cross-program invocation",
+      "remediation": "verificare l'address del programma target (es. == token_program noto)",
+      "example": null
+    },
+    {
+      "slug": "missing-rent-exempt",
+      "title": "Account non rent-exempt / chiusura errata",
+      "class": "static",
+      "severity": "medium",
+      "static_signals": ["close dell'account senza azzerare dati/lamports correttamente"],
+      "slither_detectors": [],
+      "dynamic_check": "riusa un account 'chiuso' ma ancora vivo (revival attack)",
+      "poc_strategy": "account riaperto dopo close per rientrare in uno stato valido",
+      "remediation": "usare #[account(close = ...)] di Anchor; azzerare discriminator",
+      "example": null
+    },
+    {
+      "slug": "integer-overflow-rust",
+      "title": "Overflow aritmetico (Rust release)",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["+ - * su u64 senza checked_* in build release (overflow non panica)"],
+      "slither_detectors": [],
+      "dynamic_check": "input che fa traboccare un saldo/supply",
+      "poc_strategy": "overflow silenzioso di un importo",
+      "remediation": "checked_add/checked_sub/checked_mul o overflow-checks=true",
+      "example": "examples/multichain/solana/overflow.rs"
+    },
+    {
+      "slug": "missing-account-reload",
+      "title": "Stato non ricaricato dopo CPI",
+      "class": "dynamic",
+      "severity": "medium",
+      "static_signals": ["uso di dati account dopo una CPI senza reload()"],
+      "slither_detectors": [],
+      "dynamic_check": "una CPI modifica l'account ma il programma legge il valore vecchio",
+      "poc_strategy": "incoerenza di stato post-CPI sfruttabile",
+      "remediation": "account.reload() dopo la CPI",
+      "example": null
+    },
+    {
+      "slug": "unchecked-sysvar",
+      "title": "Sysvar/clock non verificato",
+      "class": "static",
+      "severity": "medium",
+      "static_signals": ["account sysvar (clock/rent) accettato senza verificarne l'address"],
+      "slither_detectors": [],
+      "dynamic_check": "passa un finto sysvar con valori manipolati",
+      "poc_strategy": "manipolazione di tempo/parametri di sistema",
+      "remediation": "usare i Sysvar tipizzati di Anchor o verificare l'address",
+      "example": null
+    },
+    {
+      "slug": "duplicate-mutable-accounts",
+      "title": "Account mutabili duplicati",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["due account mutabili che potrebbero essere lo stesso"],
+      "slither_detectors": [],
+      "dynamic_check": "passa lo stesso account come 'from' e 'to'",
+      "poc_strategy": "doppio conteggio / azzeramento aggirato",
+      "remediation": "vincolo #[account(constraint = a.key() != b.key())]",
+      "example": null
+    }
+  ]
+}

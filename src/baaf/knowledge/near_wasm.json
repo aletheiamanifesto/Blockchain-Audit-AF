@@ -1,0 +1,91 @@
+{
+  "version": "1.0.0",
+  "family": "wasm",
+  "note": "Vulnerabilita tipiche dei contratti Rust->Wasm su NEAR e CosmWasm (Injective). Modelli diversi ma problemi ricorrenti simili.",
+  "entries": [
+    {
+      "slug": "missing-predecessor-check",
+      "title": "Chiamante non verificato (predecessor/sender)",
+      "class": "static",
+      "severity": "critical",
+      "static_signals": ["funzione privilegiata senza check su env::predecessor_account_id (NEAR) o info.sender (CosmWasm)"],
+      "slither_detectors": [],
+      "dynamic_check": "invoca la funzione da un account non autorizzato",
+      "poc_strategy": "operazione admin eseguita da chiunque",
+      "remediation": "assert_eq!(predecessor, owner) / verificare info.sender",
+      "example": "examples/multichain/near/missing_sender.rs"
+    },
+    {
+      "slug": "callback-not-private",
+      "title": "Callback cross-contract non privato (NEAR)",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["callback senza #[private] o senza check predecessor==current_account"],
+      "slither_detectors": [],
+      "dynamic_check": "chiama direttamente il callback dall'esterno",
+      "poc_strategy": "falsificazione dell'esito di una promise",
+      "remediation": "#[private] sul callback; verificare predecessor == current_account_id",
+      "example": null
+    },
+    {
+      "slug": "promise-result-unchecked",
+      "title": "Esito della promise non controllato (NEAR)",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["uso dell'esito di una cross-contract call senza gestire il fallimento"],
+      "slither_detectors": [],
+      "dynamic_check": "forza il fallimento della call remota e osserva lo stato",
+      "poc_strategy": "stato aggiornato come se la call fosse riuscita",
+      "remediation": "gestire PromiseResult::Failed e fare rollback",
+      "example": null
+    },
+    {
+      "slug": "integer-overflow-wasm",
+      "title": "Overflow aritmetico (release)",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["+ - * su u128 senza checked_* (overflow non panica in release)"],
+      "slither_detectors": [],
+      "dynamic_check": "input che fa traboccare un saldo",
+      "poc_strategy": "overflow silenzioso di importi/balance",
+      "remediation": "checked_* o overflow-checks=true",
+      "example": "examples/multichain/near/overflow.rs"
+    },
+    {
+      "slug": "unchecked-funds-cosmwasm",
+      "title": "Fondi inviati non validati (CosmWasm)",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["info.funds non verificato in una funzione che assume un pagamento"],
+      "slither_detectors": [],
+      "dynamic_check": "chiama senza inviare i fondi attesi",
+      "poc_strategy": "ottenere il servizio senza pagare",
+      "remediation": "verificare info.funds (denom e importo)",
+      "example": null
+    },
+    {
+      "slug": "reentrancy-async-near",
+      "title": "Incoerenza di stato in flusso asincrono (NEAR)",
+      "class": "dynamic",
+      "severity": "high",
+      "static_signals": ["stato aggiornato prima del callback di una cross-contract call"],
+      "slither_detectors": [],
+      "dynamic_check": "sfrutta la finestra tra la promise e il suo callback",
+      "poc_strategy": "doppia spesa nello stato intermedio asincrono",
+      "remediation": "pattern di lock/stato pending; aggiornare solo nel callback",
+      "example": null
+    },
+    {
+      "slug": "missing-migrate-guard",
+      "title": "Migrazione/upgrade non protetta",
+      "class": "static",
+      "severity": "high",
+      "static_signals": ["funzione migrate/upgrade senza controllo del chiamante"],
+      "slither_detectors": [],
+      "dynamic_check": "esegui migrate da un account non autorizzato",
+      "poc_strategy": "sostituzione del codice del contratto",
+      "remediation": "limitare migrate all'owner/governance",
+      "example": null
+    }
+  ]
+}

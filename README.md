@@ -159,6 +159,13 @@ docs/   ARCHITECTURE · AGENTIC_DESIGN · VULNERABILITIES · EXISTING_TOOLS · E
 scripts/gen_vuln_doc.py   rigenera docs/VULNERABILITIES.md dal catalogo
 ```
 
+**Multi-chain:** il framework copre l'analisi **statica** su 5 famiglie di motore
+— EVM, Solana (SVM), Aptos/Sui (Move), NEAR/CosmWasm (Wasm), Tron (TVM) — con
+cataloghi e detector dedicati instradati per famiglia. Sul **dinamico**: EVM
+completo (Foundry fork, anche su contratti live), **Solana con runtime SVM reale**
+(`solana-program-test`: istruzioni+account, senza GitHub), e tier di logica via
+`cargo test` per Rust. Dettagli e stato in [`docs/MULTICHAIN.md`](docs/MULTICHAIN.md).
+
 Il **Planner agent** (`agents/planner.py`) genera un piano di audit adattivo dai
 segnali statici (quali classi approfondire, in che ordine, con o senza PoC) ed è
 la spina dorsale su cui si innesta il ragionamento LLM. Per lo stato completo del
