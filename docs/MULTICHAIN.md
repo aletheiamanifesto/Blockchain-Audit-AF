@@ -30,6 +30,9 @@ una **famiglia di motore**, e `src/baaf/adapters/` fornisce l'adattatore per fam
     clonano il **bytecode di un programma reale** dalla mainnet (RPC, read-only) e lo
     eseguono **offline** in litesvm — l'equivalente del fork EVM. Verificato clonando
     SPL Memo ed eseguendolo in locale (`examples/multichain/solana/svm_fork_memo.rs`).
+  - **Solana fork di stato**: `run_fork_svm_state` clona anche gli **account di stato
+    reali** (dati on-chain) nel SVM locale, non solo il programma. Verificato clonando
+    il mint USDC e leggendone i dati reali in litesvm (`svm_state_fork.rs`).
   - **Solana/NEAR (logica)**: `executor/cargo_runner.py` compila ed esegue il codice
     con `cargo test` (p.es. overflow silenzioso in release come su mainnet).
 - **Move (Aptos/Sui)** resta allo statico: il runtime richiede la CLI Move, oggi

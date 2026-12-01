@@ -39,6 +39,50 @@ def _get_account(pubkey: str, rpc_url: str) -> dict:
     return val
 
 
+def fetch_accounts(pubkeys: list[str], rpc_url: str) -> list[dict]:
+    """Clona lo STATO reale di account mainnet (dati + owner + lamports), read-only."""
+    resp = requests.post(rpc_url, timeout=TIMEOUT, headers={"Content-Type": "application/json"},
+                         json={"jsonrpc": "2.0", "id": 1, "method": "getMultipleAccounts",
+                               "params": [pubkeys, {"encoding": "base64"}]})
+    resp.raise_for_status()
+    values = resp.json().get("result", {}).get("value", [])
+    out: list[dict] = []
+    for pk, val in zip(pubkeys, values):
+        if val is None:
+            raise RuntimeError(f"account non trovato: {pk}")
+        out.append({
+            "pubkey": pk,
+            "lamports": int(val["lamports"]),
+            "owner": val["owner"],
+            "executable": bool(val["executable"]),
+            "data": base64.b64decode(val["data"][0]),
+        })
+    return out
+
+
+def render_fork_loader(accounts: list[dict]) -> tuple[str, dict[str, bytes]]:
+    """Genera il sorgente Rust `load_fork(svm)` che inietta in litesvm gli account
+    clonati, più i file binari dei loro dati. Da includere con include!() nel test."""
+    files: dict[str, bytes] = {}
+    lines = [
+        "pub fn load_fork(svm: &mut litesvm::LiteSVM) {",
+        "    use solana_sdk::account::Account;",
+        "    use solana_sdk::pubkey::Pubkey;",
+        "    use std::str::FromStr;",
+    ]
+    for i, a in enumerate(accounts):
+        fn = f"acc_{i}.bin"
+        files[fn] = a["data"]
+        lines.append(
+            f'    svm.set_account(Pubkey::from_str("{a["pubkey"]}").unwrap(), '
+            f'Account {{ lamports: {a["lamports"]}, data: include_bytes!("{fn}").to_vec(), '
+            f'owner: Pubkey::from_str("{a["owner"]}").unwrap(), '
+            f'executable: {str(a["executable"]).lower()}, rent_epoch: 0 }}).unwrap();'
+        )
+    lines.append("}")
+    return "\n".join(lines), files
+
+
 def fetch_program_elf(program_id: str, rpc_url: str) -> bytes:
     """Scarica l'ELF del programma deployato. Gestisce BPFLoader2 (dati = ELF) e
     BPFLoaderUpgradeable (ELF nell'account ProgramData)."""

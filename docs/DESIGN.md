@@ -110,9 +110,10 @@ Test: **38** automatici verdi (+1 SVM opt-in con `BAAF_SVM_TEST=1`).
 
 ## 7. Roadmap
 
-1. ✅ ~~Solana fork locale~~ **FATTO**: `run_fork_svm` clona il bytecode mainnet in
-   litesvm ed esegue offline. Prossimo: clonare anche gli **account di stato** reali
-   (non solo il programma) per attacchi su stato vivo, e astrarre il builder di istruzioni.
+1. ✅ ~~Solana fork locale~~ **FATTO**: `run_fork_svm` clona il **bytecode** mainnet in
+   litesvm ed esegue offline; `run_fork_svm_state` clona anche gli **account di stato
+   reali** (es. mint USDC) nel SVM locale. Prossimo: astrarre un builder di istruzioni
+   per attacchi completi sullo stato vivo di un protocollo.
 2. **Move/Tron runtime**: abilitare le toolchain native dove scaricabili (o build da sorgente).
 3. **Fuzzing/symbolic come consensus**: aggiungere Echidna/Halmos come terza fonte EVM.
 4. **Memoria + RAG** su exploit storici (DeFiHackLabs, Solodit) per guidare triage/PoC.

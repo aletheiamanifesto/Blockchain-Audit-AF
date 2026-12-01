@@ -110,3 +110,19 @@ class FamilyStaticAdapter:
             lib_rs, dev_deps=_LITESVM_DEV_DEPS, release=True,
             extra_files={"program.so": elf}, cache_dir=cache_dir,
         )
+
+    def run_fork_svm_state(self, state_pubkeys: list[str], rpc_url: str, lib_rs: str,
+                           cache_dir: str | None = None) -> CargoResult:
+        """Fork di STATO: clona dalla mainnet gli account indicati (dati reali) e li
+        inietta in un SVM locale. Il test include `fork_accounts.rs` e chiama
+        `load_fork(&mut svm)` per avere lo stato reale in locale. Solo SVM."""
+        if self.family != Family.SVM:
+            raise NotImplementedError("run_fork_svm_state e solo per Solana (SVM).")
+        from ..executor.svm_fork import fetch_accounts, render_fork_loader
+        accounts = fetch_accounts(state_pubkeys, rpc_url)
+        loader_src, files = render_fork_loader(accounts)
+        files["fork_accounts.rs"] = loader_src.encode("utf-8")
+        return CargoRunner().run_lib_test(
+            lib_rs, dev_deps=_LITESVM_DEV_DEPS, release=True,
+            extra_files=files, cache_dir=cache_dir,
+        )
