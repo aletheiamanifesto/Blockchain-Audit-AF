@@ -113,8 +113,10 @@ Test: **38** automatici verdi (+1 SVM opt-in con `BAAF_SVM_TEST=1`).
 1. ✅ ~~Solana fork locale (codice + stato + attacco)~~ **FATTO (cerchio chiuso)**:
    `run_fork_svm` clona il bytecode; `run_fork_svm_state` clona lo stato reale;
    `run_fork_svm_exploit` clona **programma + stato insieme** ed esegue la transazione
-   d'attacco con verifica di invariante, tutto offline in litesvm. Prossimo possibile:
-   builder di istruzioni tipizzato per protocolli noti (SPL Token, ecc.).
+   d'attacco con verifica di invariante, tutto offline in litesvm. ✅ **Builder di
+   istruzioni tipizzato** (es. spl-token) via `extra_dev_deps`: le transazioni si
+   compongono con i costruttori tipizzati dell'ecosistema, non con byte grezzi
+   (verificato con un flusso SPL Token completo).
 2. **Move/Tron runtime**: abilitare le toolchain native dove scaricabili (o build da sorgente).
 3. **Fuzzing/symbolic come consensus**: aggiungere Echidna/Halmos come terza fonte EVM.
 4. **Memoria + RAG** su exploit storici (DeFiHackLabs, Solodit) per guidare triage/PoC.

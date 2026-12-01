@@ -130,6 +130,7 @@ class FamilyStaticAdapter:
     def run_fork_svm_exploit(self, lib_rs: str, rpc_url: str,
                              clone_program_ids: list[str] | None = None,
                              clone_state_pubkeys: list[str] | None = None,
+                             extra_dev_deps: dict[str, str] | None = None,
                              cache_dir: str | None = None) -> CargoResult:
         """Cerchio chiuso: clona insieme PROGRAMMI reali (bytecode) e ACCOUNT di stato
         reali dalla mainnet, li carica nel SVM locale e lascia che il test invii la
@@ -142,7 +143,8 @@ class FamilyStaticAdapter:
         accounts = fetch_accounts(clone_state_pubkeys, rpc_url) if clone_state_pubkeys else []
         setup_src, files = render_fork_setup(programs, accounts)
         files["fork_setup.rs"] = setup_src.encode("utf-8")
+        dev_deps = {**_LITESVM_DEV_DEPS, **(extra_dev_deps or {})}  # builder tipizzati (es. spl-token)
         return CargoRunner().run_lib_test(
-            lib_rs, dev_deps=_LITESVM_DEV_DEPS, release=True,
+            lib_rs, dev_deps=dev_deps, release=True,
             extra_files=files, cache_dir=cache_dir,
         )
