@@ -83,6 +83,36 @@ def render_fork_loader(accounts: list[dict]) -> tuple[str, dict[str, bytes]]:
     return "\n".join(lines), files
 
 
+def render_fork_setup(programs: list[tuple[str, bytes]],
+                      accounts: list[dict]) -> tuple[str, dict[str, bytes]]:
+    """Genera `load_fork(svm)` che carica PROGRAMMI (bytecode) e ACCOUNT di stato
+    clonati in un SVM litesvm. Da includere con include!() nel test d'attacco."""
+    files: dict[str, bytes] = {}
+    lines = [
+        "pub fn load_fork(svm: &mut litesvm::LiteSVM) {",
+        "    use solana_sdk::account::Account;",
+        "    use solana_sdk::pubkey::Pubkey;",
+        "    use std::str::FromStr;",
+    ]
+    for i, (pid, elf) in enumerate(programs):
+        fn = f"prog_{i}.so"
+        files[fn] = elf
+        lines.append(
+            f'    svm.add_program(Pubkey::from_str("{pid}").unwrap(), &include_bytes!("{fn}")[..]);'
+        )
+    for j, a in enumerate(accounts):
+        fn = f"acc_{j}.bin"
+        files[fn] = a["data"]
+        lines.append(
+            f'    svm.set_account(Pubkey::from_str("{a["pubkey"]}").unwrap(), '
+            f'Account {{ lamports: {a["lamports"]}, data: include_bytes!("{fn}").to_vec(), '
+            f'owner: Pubkey::from_str("{a["owner"]}").unwrap(), '
+            f'executable: {str(a["executable"]).lower()}, rent_epoch: 0 }}).unwrap();'
+        )
+    lines.append("}")
+    return "\n".join(lines), files
+
+
 def fetch_program_elf(program_id: str, rpc_url: str) -> bytes:
     """Scarica l'ELF del programma deployato. Gestisce BPFLoader2 (dati = ELF) e
     BPFLoaderUpgradeable (ELF nell'account ProgramData)."""

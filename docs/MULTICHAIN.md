@@ -33,6 +33,9 @@ una **famiglia di motore**, e `src/baaf/adapters/` fornisce l'adattatore per fam
   - **Solana fork di stato**: `run_fork_svm_state` clona anche gli **account di stato
     reali** (dati on-chain) nel SVM locale, non solo il programma. Verificato clonando
     il mint USDC e leggendone i dati reali in litesvm (`svm_state_fork.rs`).
+  - **Solana cerchio chiuso**: `run_fork_svm_exploit` clona **programma + stato insieme**
+    ed esegue la **transazione d'attacco con invariante** offline (`svm_exploit.rs`).
+    È l'equivalente completo del fork EVM: codice reale + stato reale + exploit verificato.
   - **Solana/NEAR (logica)**: `executor/cargo_runner.py` compila ed esegue il codice
     con `cargo test` (p.es. overflow silenzioso in release come su mainnet).
 - **Move (Aptos/Sui)** resta allo statico: il runtime richiede la CLI Move, oggi

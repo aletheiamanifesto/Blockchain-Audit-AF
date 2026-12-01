@@ -126,3 +126,23 @@ class FamilyStaticAdapter:
             lib_rs, dev_deps=_LITESVM_DEV_DEPS, release=True,
             extra_files=files, cache_dir=cache_dir,
         )
+
+    def run_fork_svm_exploit(self, lib_rs: str, rpc_url: str,
+                             clone_program_ids: list[str] | None = None,
+                             clone_state_pubkeys: list[str] | None = None,
+                             cache_dir: str | None = None) -> CargoResult:
+        """Cerchio chiuso: clona insieme PROGRAMMI reali (bytecode) e ACCOUNT di stato
+        reali dalla mainnet, li carica nel SVM locale e lascia che il test invii la
+        transazione d'attacco e verifichi l'invariante. Il test include `fork_setup.rs`
+        e chiama `load_fork(&mut svm)`. Solo SVM."""
+        if self.family != Family.SVM:
+            raise NotImplementedError("run_fork_svm_exploit e solo per Solana (SVM).")
+        from ..executor.svm_fork import fetch_accounts, fetch_program_elf, render_fork_setup
+        programs = [(pid, fetch_program_elf(pid, rpc_url)) for pid in (clone_program_ids or [])]
+        accounts = fetch_accounts(clone_state_pubkeys, rpc_url) if clone_state_pubkeys else []
+        setup_src, files = render_fork_setup(programs, accounts)
+        files["fork_setup.rs"] = setup_src.encode("utf-8")
+        return CargoRunner().run_lib_test(
+            lib_rs, dev_deps=_LITESVM_DEV_DEPS, release=True,
+            extra_files=files, cache_dir=cache_dir,
+        )
