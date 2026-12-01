@@ -38,6 +38,7 @@ class CargoRunner:
                      dev_deps: dict[str, str] | None = None,
                      release: bool = True, overflow_checks: bool = False,
                      cache_dir: str | Path | None = None,
+                     extra_files: dict[str, bytes] | None = None,
                      timeout: int = 1800) -> CargoResult:
         """lib_rs: sorgente Rust con un modulo #[cfg(test)]. release=True riproduce
         il comportamento mainnet (overflow silenzioso) salvo overflow_checks=True.
@@ -72,6 +73,8 @@ class CargoRunner:
             (root / "src").mkdir()
             (root / "Cargo.toml").write_text(cargo_toml, encoding="utf-8")
             (root / "src" / "lib.rs").write_text(lib_rs, encoding="utf-8")
+            for name, blob in (extra_files or {}).items():
+                (root / "src" / name).write_bytes(blob)
             cmd = ["cargo", "test"]
             if release:
                 cmd.append("--release")

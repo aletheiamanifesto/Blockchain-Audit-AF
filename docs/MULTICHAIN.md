@@ -12,7 +12,7 @@ una **famiglia di motore**, e `src/baaf/adapters/` fornisce l'adattatore per fam
 |---|---|---|---|---|
 | **EVM** | Ethereum, **BNB Chain**, **Base**, Avalanche C-Chain, Arbitrum, Optimism, Polygon, Shardeum | Solidity / EVM | ✅ Slither+pattern (98 classi) | ✅ Foundry fork |
 | **TVM** | **Tron** | Solidity / TVM | ✅ riusa detector EVM | ⬜ toolchain Tron (TronBox) |
-| **SVM** | **Solana** | Rust / Sealevel | ✅ catalogo+detector SVM | ✅ **runtime SVM** (`solana-program-test`): istruzioni+account |
+| **SVM** | **Solana** | Rust / Sealevel | ✅ catalogo+detector SVM | ✅ **runtime SVM** (`solana-program-test`) + **fork locale** (litesvm, bytecode mainnet) |
 | **Move** | **Aptos**, **Sui** | Move / MoveVM | ✅ catalogo+detector Move | ⬜ toolchain Move (gated) |
 | **Wasm** | **NEAR**, Injective (CosmWasm) | Rust / Wasm | ✅ catalogo+detector Wasm | 🟡 logica via `cargo test` (runtime: SDK NEAR/CosmWasm) |
 
@@ -26,6 +26,10 @@ una **famiglia di motore**, e `src/baaf/adapters/` fornisce l'adattatore per fam
     su un takeover senza controllo firma (`examples/multichain/solana/svm_takeover.rs`).
     Vedi `adapters/nonevm.py::run_dynamic_svm` (usa una `cache_dir` per non
     ricompilare lo stack Solana ogni volta).
+  - **Solana fork locale**: `adapters/nonevm.py::run_fork_svm` + `executor/svm_fork.py`
+    clonano il **bytecode di un programma reale** dalla mainnet (RPC, read-only) e lo
+    eseguono **offline** in litesvm — l'equivalente del fork EVM. Verificato clonando
+    SPL Memo ed eseguendolo in locale (`examples/multichain/solana/svm_fork_memo.rs`).
   - **Solana/NEAR (logica)**: `executor/cargo_runner.py` compila ed esegue il codice
     con `cargo test` (p.es. overflow silenzioso in release come su mainnet).
 - **Move (Aptos/Sui)** resta allo statico: il runtime richiede la CLI Move, oggi

@@ -28,6 +28,9 @@ _SVM_DEV_DEPS = {
     "tokio": '{ version = "1", features = ["macros", "rt-multi-thread"] }',
 }
 
+# Dipendenze per il FORK LOCALE (litesvm): carica bytecode clonato ed esegue offline.
+_LITESVM_DEV_DEPS = {"litesvm": "0.6", "solana-sdk": "2"}
+
 # estensioni sorgenti e toolchain per famiglia
 _FAMILY_META = {
     Family.SVM: ((".rs",), "Solana: usa `anchor test` / solana-test-validator e il fuzzer Trident."),
@@ -91,4 +94,19 @@ class FamilyStaticAdapter:
         return CargoRunner().run_lib_test(
             lib_rs, deps=_SVM_DEPS, dev_deps=_SVM_DEV_DEPS,
             release=True, cache_dir=cache_dir,
+        )
+
+    def run_fork_svm(self, program_id: str, rpc_url: str, lib_rs: str,
+                     cache_dir: str | None = None) -> CargoResult:
+        """Fork locale: clona il bytecode del programma dalla mainnet (via RPC) e lo
+        esegue in un SVM locale (litesvm) col test fornito. L'ELF clonato viene
+        iniettato come `src/program.so` -> nel test: include_bytes!("program.so").
+        Solo famiglia SVM."""
+        if self.family != Family.SVM:
+            raise NotImplementedError("run_fork_svm e solo per Solana (SVM).")
+        from ..executor.svm_fork import fetch_program_elf
+        elf = fetch_program_elf(program_id, rpc_url)
+        return CargoRunner().run_lib_test(
+            lib_rs, dev_deps=_LITESVM_DEV_DEPS, release=True,
+            extra_files={"program.so": elf}, cache_dir=cache_dir,
         )

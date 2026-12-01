@@ -52,7 +52,7 @@ Pipeline ─┬─ EVM     (Ethereum, BNB, Base, Avalanche, Arbitrum, OP, Polygo
 | Famiglia | Statica | Dinamica | Prova eseguita dal vivo |
 |---|---|---|---|
 | **EVM** | ✅ 98 classi (Slither+pattern) | ✅ **fork reale** (Foundry, anche contratti live) | Ethernaut *Fallback*: takeover+drain; `validateInstance`=true su fork Sepolia |
-| **Solana (SVM)** | ✅ catalogo+detector | ✅ **runtime SVM** (`solana-program-test`) | takeover senza firma: istruzioni+account, test passato |
+| **Solana (SVM)** | ✅ catalogo+detector | ✅ **runtime SVM** + **fork locale** (litesvm) | takeover senza firma (runtime); SPL Memo clonato da mainnet ed eseguito offline (fork) |
 | **NEAR (Wasm)** | ✅ catalogo+detector | ✅ **logica** (`cargo test`) | overflow silenzioso in release dimostrato |
 | **Aptos/Sui (Move)** | ✅ catalogo+detector | ⬜ runtime: CLI Move non scaricabile qui | — |
 | **Tron (TVM)** | ✅ riusa detector EVM | ⬜ runtime: toolchain Tron | — |
@@ -110,9 +110,9 @@ Test: **38** automatici verdi (+1 SVM opt-in con `BAAF_SVM_TEST=1`).
 
 ## 7. Roadmap
 
-1. **Solana fork locale**: clonare un programma/account reale della mainnet in un
-   SVM locale (litesvm / `solana-test-validator --clone`) per attaccarlo offline,
-   come il fork EVM.
+1. ✅ ~~Solana fork locale~~ **FATTO**: `run_fork_svm` clona il bytecode mainnet in
+   litesvm ed esegue offline. Prossimo: clonare anche gli **account di stato** reali
+   (non solo il programma) per attacchi su stato vivo, e astrarre il builder di istruzioni.
 2. **Move/Tron runtime**: abilitare le toolchain native dove scaricabili (o build da sorgente).
 3. **Fuzzing/symbolic come consensus**: aggiungere Echidna/Halmos come terza fonte EVM.
 4. **Memoria + RAG** su exploit storici (DeFiHackLabs, Solodit) per guidare triage/PoC.
