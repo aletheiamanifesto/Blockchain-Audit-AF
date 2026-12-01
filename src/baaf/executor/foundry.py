@@ -6,15 +6,27 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..config import CONFIG
 from ..models import ContractSource
 
-FOUNDRY_TOML = """[profile.default]
+
+def _foundry_toml() -> str:
+    """foundry.toml con budget di fuzz/invariant (stopping criteria) dalla config."""
+    return f"""[profile.default]
 src = "src"
 test = "test"
 out = "out"
 libs = ["lib"]
 optimizer = true
 optimizer_runs = 200
+
+[fuzz]
+runs = {CONFIG.fuzz_runs}
+
+[invariant]
+runs = {CONFIG.invariant_runs}
+depth = {CONFIG.invariant_depth}
+fail_on_revert = false
 """
 
 
@@ -43,7 +55,7 @@ class FoundryWorkspace:
         (self.root / "src").mkdir(parents=True, exist_ok=True)
         (self.root / "test").mkdir(parents=True, exist_ok=True)
         (self.root / "lib").mkdir(parents=True, exist_ok=True)
-        (self.root / "foundry.toml").write_text(FOUNDRY_TOML, encoding="utf-8")
+        (self.root / "foundry.toml").write_text(_foundry_toml(), encoding="utf-8")
 
         for rel, content in source.files.items():
             fp = self.root / "src" / Path(rel).name
@@ -70,7 +82,7 @@ class FoundryWorkspace:
 
     def run(self, match_test: str | None = None, match_path: str | None = None,
             fork_url: str | None = None, fork_block: str | None = None) -> ForgeRunResult:
-        cmd = ["forge", "test", "-vvv", "--trace", "off"]
+        cmd = ["forge", "test", "-vvv"]
         if match_test:
             cmd += ["--match-test", match_test]
         if match_path:

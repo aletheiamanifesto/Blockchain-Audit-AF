@@ -29,6 +29,14 @@ class Config:
         default_factory=lambda: int(os.getenv("BAAF_MAX_POC_ATTEMPTS", "4"))
     )
     fork_block: str = field(default_factory=lambda: os.getenv("BAAF_FORK_BLOCK", ""))
+    # Budget del fuzzing / invariant testing (stopping criteria)
+    fuzz_runs: int = field(default_factory=lambda: int(os.getenv("BAAF_FUZZ_RUNS", "256")))
+    invariant_runs: int = field(
+        default_factory=lambda: int(os.getenv("BAAF_INVARIANT_RUNS", "256"))
+    )
+    invariant_depth: int = field(
+        default_factory=lambda: int(os.getenv("BAAF_INVARIANT_DEPTH", "128"))
+    )
 
     def rpc_url(self, chain: str) -> str:
         return os.getenv(RPC_ENV.get(chain, ""), "")

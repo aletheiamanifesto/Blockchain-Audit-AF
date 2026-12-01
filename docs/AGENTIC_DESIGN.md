@@ -75,7 +75,9 @@ che adatti il piano alla complessità del contratto, non solo ai detector.
 | Capacità | Stato |
 |----------|-------|
 | Piano di audit generato (non fisso) | ✅ `planner.py` (rule-based) |
-| Feedback loop (un tool influenza i successivi) | 🟡 (statico→triage→PoC) |
+| Feedback loop (un tool influenza i successivi) | ✅ (static→plan→triage→PoC→fuzz→report) |
+| Report generator unificato | ✅ `reporter.py` (Markdown + JSON) |
+| Budget / stopping criteria (fuzz runs/depth, PoC attempts) | ✅ `config.py` |
 | Replay-certified reporting | ✅ (finding solo se il PoC passa + invariante) |
 | Parallelismo controllato | ⬜ |
 | Gestione budget (tempo/gas/token) | 🟡 (`BAAF_MAX_POC_ATTEMPTS`) |

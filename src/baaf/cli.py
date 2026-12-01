@@ -53,23 +53,17 @@ def _render(report: AuditReport) -> None:
 
 
 def _save(report: AuditReport, out: Path) -> None:
+    from .reporter import build_json, build_markdown
+
     out.mkdir(parents=True, exist_ok=True)
-    data = {
-        "contract": report.source.name,
-        "address": report.source.address,
-        "hints": [h.model_dump() for h in report.hints],
-        "plan": [vars(t) for t in report.plan.tasks] if report.plan else [],
-        "hypotheses": [h.model_dump() for h in report.hypotheses],
-        "findings": [
-            {**f.hypothesis.model_dump(), "poc_code": f.poc_code} for f in report.findings
-        ],
-    }
-    (out / f"{report.source.name}.json").write_text(
-        json.dumps(data, indent=2, default=str), encoding="utf-8"
+    name = report.source.name
+    (out / f"{name}.json").write_text(
+        json.dumps(build_json(report), indent=2, default=str), encoding="utf-8"
     )
+    (out / f"{name}.md").write_text(build_markdown(report), encoding="utf-8")
     for i, f in enumerate(report.findings, 1):
-        (out / f"{report.source.name}_poc_{i}.t.sol").write_text(f.poc_code, encoding="utf-8")
-    console.print(f"\n[dim]Report salvato in {out}/[/]")
+        (out / f"{name}_poc_{i}.t.sol").write_text(f.poc_code, encoding="utf-8")
+    console.print(f"\n[dim]Report salvato in {out}/ ({name}.md, {name}.json)[/]")
 
 
 @app.command()

@@ -3,6 +3,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from pathlib import Path
+
+from .agents.fuzzer import FuzzResult, run_invariant_file
 from .agents.llm import LLM
 from .agents.planner import AuditPlan, plan_audit
 from .agents.poc import generate_poc
@@ -21,6 +24,7 @@ class AuditReport:
     hypotheses: list[Hypothesis] = field(default_factory=list)
     poc_results: list[PoCResult] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
+    fuzz_results: list[FuzzResult] = field(default_factory=list)
 
 
 def run_pipeline(
@@ -28,6 +32,7 @@ def run_pipeline(
     static_only: bool = False,
     fork_url: str | None = None,
     workdir: str = "workspace",
+    invariant_paths: list[str] | None = None,
     on_event=lambda msg: None,
 ) -> AuditReport:
     """Esegue la pipeline completa. `on_event` riceve messaggi di avanzamento."""
@@ -79,5 +84,16 @@ def run_pipeline(
             report.findings.append(finding)
         else:
             on_event(f"  ✗ non confermato: {poc.reject_reason}")
+
+    # 6. Fuzzing / invarianti (harness forniti o generati dall'agente)
+    if invariant_paths:
+        on_event("Fuzzing: eseguo gli harness a invarianti...")
+        for path in invariant_paths:
+            dst = Path(ws.root) / "test" / Path(path).name
+            dst.write_text(Path(path).read_text(encoding="utf-8"), encoding="utf-8")
+            fr = run_invariant_file(ws, match_path=f"test/{Path(path).name}")
+            report.fuzz_results.append(fr)
+            on_event(f"  • {fr.invariant or Path(path).name}: "
+                     + ("VIOLATA" if fr.is_counterexample else "regge"))
 
     return report

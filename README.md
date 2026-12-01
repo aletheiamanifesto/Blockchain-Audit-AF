@@ -22,12 +22,16 @@ degli auditor automatici basati su LLM.
 ## Come funziona (la pipeline)
 
 ```
- ┌───────────┐   ┌──────────┐   ┌──────────┐   ┌───────────┐   ┌──────────┐
- │ COLLECTOR │─► │  STATIC  │─► │  TRIAGE  │─► │ POC LOOP  │─► │ VERIFIER │─► REPORT
- └───────────┘   └──────────┘   └──────────┘   └───────────┘   └──────────┘
-  on-chain/file   Slither+regex   LLM→ipotesi    LLM↔Foundry     profitto?
-   [determin.]     [determin.]      [LLM]        [LLM+exec]      [determin.]
+ COLLECTOR → STATIC → PLANNER → TRIAGE → POC LOOP → FUZZING → VERIFIER → REPORT
+ on/file     Slither   piano     LLM→     LLM↔       invarianti  profitto?  md+json
+            +regex    adattivo  ipotesi   Foundry    (Foundry)   /invariante
+ [determ.]  [determ.] [determ.]  [LLM]    [LLM+exec]  [exec]      [determ.]  [determ.]
 ```
+
+Due fonti dinamiche indipendenti: il **PoC mirato** (l'LLM costruisce un exploit
+e lo prova) e il **fuzzing a invarianti** (Foundry cerca da solo una sequenza che
+rompe una proprietà). Il **Report Generator** (`reporter.py`) unisce tutto in un
+report Markdown + JSON.
 
 1. **Collector** — scarica il sorgente verificato da Etherscan/Sourcify (o legge
    un file locale) e, se serve, lo stato on-chain via RPC. *Deterministico.*
@@ -144,7 +148,8 @@ src/baaf/
 ├── agents/       planner.py · triage.py · poc.py · fuzzer.py · llm.py
 ├── executor/     foundry.py (workspace effimero, fork testing)
 ├── verifier/     invariant.py (cancello anti-falsi-positivi)
-├── pipeline.py   orchestratore
+├── reporter.py   Report Generator (Markdown + JSON da tutti gli stadi)
+├── pipeline.py   orchestratore Planner→Static→Triage→PoC→Fuzzing→Report
 └── cli.py        `baaf scan` / `baaf analyze`
 examples/
 ├── vulnerable/   8 contratti didattici (uno per classe principale)
