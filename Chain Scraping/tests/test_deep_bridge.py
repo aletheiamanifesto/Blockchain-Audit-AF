@@ -1,0 +1,132 @@
+"""Test del ponte scout -> baaf (scout/deep).
+
+Non richiedono rete ne' forge: il collector di baaf e' iniettato (monkeypatch).
+Se baaf non e' importabile (src assente), i test che lo richiedono vengono skippati.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import pytest
+
+from scout.contract.schema import (
+    Bucket,
+    ChainRef,
+    ContractRef,
+    DedupInfo,
+    Finding,
+    Links,
+    Score,
+    ScoreComponent,
+    Severity,
+    Signal,
+    Stage,
+    Tvl,
+)
+from scout.deep import DeepConfig, baaf_available, run_deep, run_deep_many, should_deep
+from scout.deep.bridge import _rescored
+
+
+def _finding(bucket: Bucket, value: float = 80.0, addr: str = "0xabc") -> Finding:
+    return Finding(
+        event_id="e", finding_id="f", stage=Stage.FAST, emitted_at=datetime.now(timezone.utc),
+        chain=ChainRef(id=1, name="ethereum", block=1, block_hash="0x0"),
+        contract=ContractRef(address=addr, code_hash="0x", code_hash_skeleton="0x", size_bytes=10),
+        signals=[Signal(rule_id="R01_UNPROTECTED_INIT", severity=Severity.CRITICAL,
+                        confidence=0.8, title="init")],
+        tvl=Tvl(usd_estimate=0.0),
+        score=Score(value=value, bucket=bucket, components=[]),
+        dedup=DedupInfo(family_key="k"), links=Links(),
+    )
+
+
+# --- unita' pure (nessun baaf) --------------------------------------------- #
+def test_should_deep_filters_buckets():
+    assert should_deep(_finding(Bucket.DEEP))
+    assert should_deep(_finding(Bucket.ALERT))
+    assert not should_deep(_finding(Bucket.WATCH))
+    assert not should_deep(_finding(Bucket.NOISE))
+
+
+def test_rescore_promotes_on_confirm():
+    s = Score(value=60.0, bucket=Bucket.DEEP, components=[ScoreComponent(name="pattern", value=60.0)])
+    promoted = _rescored(s, confirmed=True)
+    assert promoted.bucket == Bucket.ALERT
+    assert promoted.value >= 85.0
+    assert any(c.name == "deep_confirmed" for c in promoted.components)
+
+
+def test_rescore_noop_without_confirm():
+    s = Score(value=60.0, bucket=Bucket.DEEP, components=[])
+    assert _rescored(s, confirmed=False) is s
+
+
+# --- integrazione con baaf iniettato --------------------------------------- #
+VULN = """// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+contract V {
+  address public owner; bool initialized;
+  function initialize(address o) external { owner = o; initialized = true; }
+  function withdraw() external { payable(msg.sender).transfer(address(this).balance); }
+}"""
+
+
+@pytest.fixture
+def baaf():
+    if not baaf_available():
+        pytest.skip("baaf non importabile (src assente)")
+    import baaf.collector as col
+    return col
+
+
+def test_no_source(baaf, monkeypatch):
+    def boom(addr, chain):
+        raise RuntimeError("non verificato")
+    monkeypatch.setattr(baaf, "fetch_source", boom)
+
+    f = run_deep(_finding(Bucket.DEEP), DeepConfig())
+    assert f.deep is not None
+    assert f.deep.status == "no_source"
+    assert f.deep.source_available is False
+    assert f.stage == Stage.DEEP
+    assert f.revision == 2
+
+
+def test_ok_static(baaf, monkeypatch):
+    from baaf.models import ContractSource
+    monkeypatch.setattr(
+        baaf, "fetch_source",
+        lambda addr, chain: ContractSource(name="V", address=addr, chain=chain, files={"V.sol": VULN}),
+    )
+
+    f = run_deep(_finding(Bucket.DEEP), DeepConfig(static_only=True))
+    assert f.deep.status == "ok"
+    assert f.deep.source_available is True
+    kinds = {tf.get("detector") for tf in f.deep.tool_findings}
+    # baaf deve riconoscere l'initializer non protetto a livello sorgente
+    assert any("initializer" in (k or "") for k in kinds)
+    # static_only non ha PoC -> nessuna promozione a ALERT
+    assert f.score.bucket == Bucket.DEEP
+
+
+def test_run_deep_many_budget_and_filter(baaf, monkeypatch):
+    from baaf.models import ContractSource
+    monkeypatch.setattr(
+        baaf, "fetch_source",
+        lambda addr, chain: ContractSource(name="V", address=addr, chain=chain, files={"V.sol": VULN}),
+    )
+
+    findings = [
+        _finding(Bucket.NOISE, value=10, addr="0x1"),
+        _finding(Bucket.DEEP, value=70, addr="0x2"),
+        _finding(Bucket.ALERT, value=90, addr="0x3"),
+    ]
+    out = run_deep_many(findings, DeepConfig(static_only=True), budget=1)
+
+    # budget=1 -> solo il piu' severo (ALERT, value 90) viene analizzato
+    deepened = [f for f in out if f.deep is not None]
+    assert len(deepened) == 1
+    assert deepened[0].contract.address == "0x3"
+    # i non analizzati restano FAST
+    assert {f.stage for f in out if f.deep is None} == {Stage.FAST}

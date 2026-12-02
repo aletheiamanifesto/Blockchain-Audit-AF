@@ -1,24 +1,43 @@
-"""CLI: `python -m scout.cli backfill --chain base --blocks 40 --out findings.jsonl`"""
+"""CLI scout.
+
+  python -m scout.cli backfill --chain base --blocks 40 --emit --out out/f.jsonl
+  python -m scout.cli backfill --chain ethereum --blocks 20 --emit --deep   # fast + deep stage
+  python -m scout.cli deep  --in out/f.jsonl --out out/f.deep.jsonl          # deep offline su un jsonl
+  python -m scout.cli chains                                                 # matrice di copertura
+"""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import sys
 from pathlib import Path
 
 from scout.chains.evm import ChainConfig, EvmChain
-from scout.contract.schema import Finding
+from scout.contract.schema import Bucket, Finding
 from scout.pipeline import scan
 
+# RPC publicnode: stabili dietro proxy (eth.llamarpc.com puo' dare 525 via TLS proxy).
 CHAINS: dict[str, ChainConfig] = {
-    # mainnet.base.org restituisce receipt SENZA contractAddress: inutilizzabile per i deploy
     "base": ChainConfig(
         id=8453, name="base", rpc_url="https://base-rpc.publicnode.com", confirmations=5
     ),
     "ethereum": ChainConfig(
-        id=1, name="ethereum", rpc_url="https://eth.llamarpc.com", confirmations=3, block_time_s=12
+        id=1, name="ethereum", rpc_url="https://ethereum-rpc.publicnode.com",
+        confirmations=3, block_time_s=12,
+    ),
+    "arbitrum": ChainConfig(
+        id=42161, name="arbitrum", rpc_url="https://arbitrum-one-rpc.publicnode.com", confirmations=5
+    ),
+    "optimism": ChainConfig(
+        id=10, name="optimism", rpc_url="https://optimism-rpc.publicnode.com", confirmations=5
+    ),
+    "bsc": ChainConfig(
+        id=56, name="bsc", rpc_url="https://bsc-rpc.publicnode.com", confirmations=5, block_time_s=3
+    ),
+    "polygon": ChainConfig(
+        id=137, name="polygon", rpc_url="https://polygon-bor-rpc.publicnode.com", confirmations=10,
+        block_time_s=2,
     ),
 }
 
@@ -33,30 +52,13 @@ def _writer(path: Path):
     return handle, write
 
 
-async def _run(args: argparse.Namespace) -> int:
-    cfg = CHAINS[args.chain]
-    if args.rpc:
-        cfg = ChainConfig(**{**cfg.__dict__, "rpc_url": args.rpc})
-
-    chain = EvmChain(cfg)
-    try:
-        head = await chain.head()
-        end = args.end or head - cfg.confirmations
-        start = end - args.blocks + 1
-        handle, sink = _writer(Path(args.out))
-        try:
-            stats = await scan(chain, start, end, sink if args.emit else None)
-        finally:
-            handle.close()
-    finally:
-        await chain.aclose()
-
+def _print_scan_stats(cfg: ChainConfig, start: int, end: int, stats, out: str) -> None:
     print(f"chain            {cfg.name} (id {cfg.id})")
     print(f"range            {start}..{end}  ({stats.blocks} blocchi, {stats.errors} errori)")
     print(f"tx               {stats.txs}")
     print(f"deployment       {stats.deployments}")
     print(f"con codice       {stats.analyzed}")
-    print(f"finding emessi   {stats.findings}  -> {args.out}")
+    print(f"finding emessi   {stats.findings}  -> {out}")
     print(f"latenza/blocco   p50 {stats.p50_ms} ms   p95 {stats.p95_ms} ms")
     if stats.by_rule:
         print("regole           " + ", ".join(f"{k}={v}" for k, v in sorted(stats.by_rule.items())))
@@ -65,6 +67,103 @@ async def _run(args: argparse.Namespace) -> int:
     top = sorted(stats.by_compiler.items(), key=lambda kv: -kv[1])[:5]
     if top:
         print("compiler         " + ", ".join(f"{k}={v}" for k, v in top))
+
+
+async def _run_backfill(args: argparse.Namespace) -> int:
+    cfg = CHAINS[args.chain]
+    if args.rpc:
+        cfg = ChainConfig(**{**cfg.__dict__, "rpc_url": args.rpc})
+
+    # sink: scrittura su file + (opzionale) deep stage inline
+    sink = None
+    handle = None
+    if args.emit or args.deep:
+        handle, write = _writer(Path(args.out))
+        if args.deep:
+            from scout.deep import DeepConfig, deep_sink
+            dcfg = DeepConfig(
+                static_only=args.deep_static,
+                rpc_map={cfg.name: cfg.rpc_url},
+                on_event=print,
+            )
+            sink = deep_sink(dcfg, write)
+        else:
+            sink = write
+
+    chain = EvmChain(cfg)
+    try:
+        head = await chain.head()
+        end = args.end or head - cfg.confirmations
+        start = end - args.blocks + 1
+        try:
+            stats = await scan(chain, start, end, sink)
+        finally:
+            if handle:
+                handle.close()
+    finally:
+        await chain.aclose()
+
+    _print_scan_stats(cfg, start, end, stats, args.out if (args.emit or args.deep) else "(nessun file)")
+    return 0
+
+
+def _run_deep(args: argparse.Namespace) -> int:
+    from scout.deep import DeepConfig, baaf_available, run_deep_many
+
+    if not baaf_available():
+        print("baaf non importabile: verifica che <repo>/src sia presente.", file=sys.stderr)
+        return 2
+
+    src = Path(args.inp)
+    findings = [Finding.model_validate_json(line) for line in src.read_text().splitlines() if line.strip()]
+    rpc_map = {name: c.rpc_url for name, c in CHAINS.items()}
+    cfg = DeepConfig(static_only=args.static, rpc_map=rpc_map, on_event=print)
+
+    enriched = run_deep_many(findings, cfg, budget=args.budget)
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(f.model_dump_json(by_alias=True) for f in enriched) + "\n")
+
+    deepened = [f for f in enriched if f.deep is not None]
+    by_status: dict[str, int] = {}
+    confirmed = 0
+    promoted = 0
+    for f in deepened:
+        by_status[f.deep.status] = by_status.get(f.deep.status, 0) + 1
+        if any(tf.get("kind") == "confirmed_poc" for tf in f.deep.tool_findings):
+            confirmed += 1
+        if f.score.bucket == Bucket.ALERT:
+            promoted += 1
+    print(f"\nin               {len(findings)} finding")
+    print(f"deep eseguito    {len(deepened)}  (bucket DEEP/ALERT)")
+    print(f"status           " + ", ".join(f"{k}={v}" for k, v in sorted(by_status.items())) or "-")
+    print(f"PoC confermati   {confirmed}")
+    print(f"bucket ALERT     {promoted}")
+    print(f"out              {out}")
+    return 0
+
+
+def _run_chains(args: argparse.Namespace) -> int:
+    """Matrice di copertura: fast path (scout) x deep stage (baaf famiglia motore)."""
+    from scout.deep import BAAF_CHAIN_MAP, baaf_available
+
+    baaf_ok = baaf_available()
+    registry = {}
+    if baaf_ok:
+        from baaf.chains import REGISTRY
+        registry = REGISTRY
+
+    print(f"{'chain':<12} {'id':>7}  {'fast':<5} {'deep':<6} {'famiglia':<8} {'rpc'}")
+    print("-" * 78)
+    for name, c in CHAINS.items():
+        baaf_key = BAAF_CHAIN_MAP.get(name, name)
+        rc = registry.get(name) or registry.get(baaf_key)
+        fam = rc.family.value if rc else "?"
+        deep = "si" if (rc and rc.supported) else ("statica" if baaf_ok else "no")
+        print(f"{name:<12} {c.id:>7}  {'si':<5} {deep:<6} {fam:<8} {c.rpc_url}")
+    if not baaf_ok:
+        print("\n(baaf non importabile: colonna deep non valutabile)")
     return 0
 
 
@@ -72,17 +171,31 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="scout")
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    b = sub.add_parser("backfill", help="analizza un range di blocchi passati")
+    b = sub.add_parser("backfill", help="analizza un range di blocchi passati (fast path)")
     b.add_argument("--chain", default="base", choices=sorted(CHAINS))
     b.add_argument("--blocks", type=int, default=20)
     b.add_argument("--end", type=int, default=None)
     b.add_argument("--rpc", default=None)
     b.add_argument("--out", default="out/findings.jsonl")
     b.add_argument("--emit", action="store_true", help="scrive i finding su file")
-    b.set_defaults(func=_run)
+    b.add_argument("--deep", action="store_true",
+                   help="esegue il deep stage (baaf) sui finding DEEP/ALERT, inline")
+    b.add_argument("--deep-static", action="store_true",
+                   help="deep stage solo statica+piano (niente LLM/PoC)")
+    b.set_defaults(func=lambda a: asyncio.run(_run_backfill(a)))
+
+    d = sub.add_parser("deep", help="arricchisce un jsonl di finding col deep stage (offline)")
+    d.add_argument("--in", dest="inp", required=True, help="findings.jsonl prodotto dal fast path")
+    d.add_argument("--out", default="out/findings.deep.jsonl")
+    d.add_argument("--budget", type=int, default=None, help="max analisi profonde (le piu' severe prima)")
+    d.add_argument("--static", action="store_true", help="solo statica+piano (niente LLM/PoC)")
+    d.set_defaults(func=_run_deep)
+
+    c = sub.add_parser("chains", help="matrice di copertura fast path x deep stage")
+    c.set_defaults(func=_run_chains)
 
     args = p.parse_args(argv)
-    return asyncio.run(args.func(args))
+    return args.func(args)
 
 
 if __name__ == "__main__":
