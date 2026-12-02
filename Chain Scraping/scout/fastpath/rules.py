@@ -1,4 +1,4 @@
-"""Regole statiche v1 (4 di 12 dell'MVP): ognuna ritorna Signal con evidence.
+"""Regole statiche v1 (7 di 12 dell'MVP): ognuna ritorna Signal con evidence.
 
 Contratto di una regola:
   - deve essere deterministica sul bytecode (stesso input => stesso output)
@@ -30,6 +30,18 @@ OWNER_SETTERS = {
     0x715018A6: "renounceOwnership()",
     0x3659CFE6: "upgradeTo(address)",
     0x4F1EF286: "upgradeToAndCall(address,bytes)",
+}
+# funzioni che sostituiscono il CODICE del contratto (takeover dell'implementazione)
+UPGRADE_SELECTORS = {
+    0x3659CFE6: "upgradeTo(address)",
+    0x4F1EF286: "upgradeToAndCall(address,bytes)",
+}
+# funzioni che EMETTONO token (mint)
+MINT_SELECTORS = {
+    0x40C10F19: "mint(address,uint256)",
+    0xA0712D68: "mint(uint256)",
+    0x1249C58B: "mint()",
+    0x94BF804D: "mint(uint256,address)",
 }
 
 
@@ -131,7 +143,74 @@ def r05_tx_origin(ctx: RuleContext) -> Signal | None:
     )
 
 
-RULES = (r01_unprotected_init, r03_delegatecall, r04_selfdestruct, r05_tx_origin)
+def r06_unprotected_upgrade(ctx: RuleContext) -> Signal | None:
+    """upgradeTo()/upgradeToAndCall() senza leggere CALLER => chiunque sostituisce il CODICE."""
+    hits = [
+        UPGRADE_SELECTORS[sel]
+        for sel, (start, end) in ctx.disasm.functions.items()
+        if sel in UPGRADE_SELECTORS and not ctx.disasm.has_op(CALLER, start, end)
+    ]
+    if not hits:
+        return None
+    confidence = 0.60 + (0.06 if not ctx.verified else 0.0)
+    return Signal(
+        rule_id="R06_UNPROTECTED_UPGRADE",
+        severity=Severity.CRITICAL,
+        confidence=round(min(confidence, 0.90), 2),
+        title="funzione di upgrade senza access control: chiunque puo' sostituire il codice",
+        function=hits[0],
+        evidence={"functions": hits, "reads_caller": False},
+    )
+
+
+def r08_unprotected_selfdestruct(ctx: RuleContext) -> Signal | None:
+    """SELFDESTRUCT dentro una funzione che non legge CALLER => distruzione da chiunque."""
+    hits = [
+        hex(sel)
+        for sel, (start, end) in ctx.disasm.functions.items()
+        if ctx.disasm.has_op(SELFDESTRUCT, start, end) and not ctx.disasm.has_op(CALLER, start, end)
+    ]
+    if not hits:
+        return None
+    return Signal(
+        rule_id="R08_UNPROTECTED_SELFDESTRUCT",
+        severity=Severity.HIGH,
+        confidence=0.55,
+        title="selfdestruct raggiungibile senza access control",
+        evidence={"functions": hits[:5], "eip6780": ctx.eip6780},
+    )
+
+
+def r10_unprotected_mint(ctx: RuleContext) -> Signal | None:
+    """mint() che scrive storage senza leggere CALLER => emissione arbitraria di token."""
+    hits = [
+        MINT_SELECTORS[sel]
+        for sel, (start, end) in ctx.disasm.functions.items()
+        if sel in MINT_SELECTORS
+        and ctx.disasm.has_op(SSTORE, start, end)
+        and not ctx.disasm.has_op(CALLER, start, end)
+    ]
+    if not hits:
+        return None
+    return Signal(
+        rule_id="R10_UNPROTECTED_MINT",
+        severity=Severity.HIGH,
+        confidence=0.55,
+        title="mint senza access control: emissione arbitraria di token",
+        function=hits[0],
+        evidence={"functions": hits},
+    )
+
+
+RULES = (
+    r01_unprotected_init,
+    r03_delegatecall,
+    r04_selfdestruct,
+    r05_tx_origin,
+    r06_unprotected_upgrade,
+    r08_unprotected_selfdestruct,
+    r10_unprotected_mint,
+)
 
 
 def run_rules(ctx: RuleContext) -> list[Signal]:

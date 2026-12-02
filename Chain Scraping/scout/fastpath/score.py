@@ -58,8 +58,14 @@ BUCKETS: tuple[tuple[float, Bucket], ...] = (
     (100.01, Bucket.ALERT),
 )
 
-# pattern che ignorano la soglia: bombe a orologeria
-ALWAYS_ALERT_RULES = {"R01_UNPROTECTED_INIT", "R07_HONEYPOT_TOKEN"}
+# regole di "takeover": la pericolosita' e' intrinseca (chiunque prende il
+# controllo, sostituisce il codice o conia token) => mai sotto DEEP, con o senza fondi.
+ALWAYS_ALERT_RULES = {
+    "R01_UNPROTECTED_INIT",
+    "R06_UNPROTECTED_UPGRADE",
+    "R07_HONEYPOT_TOKEN",
+    "R10_UNPROTECTED_MINT",
+}
 
 
 @dataclass(frozen=True)
