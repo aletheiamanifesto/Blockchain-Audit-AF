@@ -96,7 +96,7 @@ async def _run_backfill(args: argparse.Namespace) -> int:
         end = args.end or head - cfg.confirmations
         start = end - args.blocks + 1
         try:
-            stats = await scan(chain, start, end, sink)
+            stats = await scan(chain, start, end, sink, discover=args.discover)
         finally:
             if handle:
                 handle.close()
@@ -178,6 +178,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--rpc", default=None)
     b.add_argument("--out", default="out/findings.jsonl")
     b.add_argument("--emit", action="store_true", help="scrive i finding su file")
+    b.add_argument("--discover", choices=["direct", "logs"], default="logs",
+                   help="direct = solo creazioni top-level; logs = anche factory (default)")
     b.add_argument("--deep", action="store_true",
                    help="esegue il deep stage (baaf) sui finding DEEP/ALERT, inline")
     b.add_argument("--deep-static", action="store_true",

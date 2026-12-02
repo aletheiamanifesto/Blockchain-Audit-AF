@@ -28,7 +28,13 @@ from scout.fastpath.hashes import analyze_code
 from scout.fastpath.proxy import detect_proxy
 from scout.fastpath.rules import RuleContext, run_rules
 from scout.fastpath.score import ScoreInput, score_finding
-from scout.ingest.block_reader import DeploymentRecord, read_block
+from scout.ingest.block_reader import DeploymentRecord, read_block, read_block_logs
+
+# slot EIP-1967 letti in batch (impl + admin)
+_PROXY_SLOTS = (
+    "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+    "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103",
+)
 
 EXPLORERS = {
     "base": "https://basescan.org/address/{}",
@@ -172,16 +178,49 @@ def analyze_deployment(
     )
 
 
+async def analyze_block_logs(chain: EvmChain, number: int) -> tuple[list[Finding], BlockStats]:
+    """Come analyze_block ma con discovery basata sui log (cattura le factory).
+
+    Riusa il bytecode gia' recuperato da read_block_logs: l'unico fetch aggiuntivo
+    sono i 2 slot proxy per i soli contratti nuovi.
+    """
+    t0 = time.perf_counter()
+    block, deployments, code_map = await read_block_logs(chain, number)
+    stats = BlockStats(number=number, txs=len(block["transactions"]), deployments=len(deployments))
+    if not deployments:
+        stats.ms = (time.perf_counter() - t0) * 1000
+        return [], stats
+
+    storage = await chain.rpc.batch(
+        [("eth_getStorageAt", [d.address, slot, hex(number)])
+         for d in deployments for slot in _PROXY_SLOTS]
+    )
+    per = len(_PROXY_SLOTS)
+    findings: list[Finding] = []
+    for i, dep in enumerate(deployments):
+        slots = storage[i * per : (i + 1) * per]
+        st = {_PROXY_SLOTS[0]: slots[0] or "0x0", _PROXY_SLOTS[1]: slots[1] or "0x0"}
+        finding = analyze_deployment(chain, dep, code_map.get(dep.address, "0x"), st, block["timestamp"])
+        if finding:
+            findings.append(finding)
+            stats.analyzed += 1
+    stats.ms = (time.perf_counter() - t0) * 1000
+    return findings, stats
+
+
 async def scan(
     chain: EvmChain,
     start: int,
     end: int,
     on_finding: Callable[[Finding], Awaitable[None]] | None = None,
+    discover: str = "direct",
 ) -> ScanStats:
+    """discover: 'direct' (solo creazioni top-level) | 'logs' (anche factory, via log)."""
+    analyze = analyze_block_logs if discover == "logs" else analyze_block
     total = ScanStats()
     for number in range(start, end + 1):
         try:
-            findings, stats = await analyze_block(chain, number)
+            findings, stats = await analyze(chain, number)
         except Exception:  # noqa: BLE001 - un blocco rotto non ferma il backfill
             total.errors += 1
             continue
