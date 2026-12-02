@@ -1,0 +1,136 @@
+"""Scoring: funzione pura, testabile, spiegabile.
+
+    score = clamp(pattern * tvl * exploitability * freshness - penalties, 0, 100)
+
+Ogni fattore finisce in `components[]` cosi' il bot whitehat puo' loggare *perche*
+ha deciso di agire. Uno score non spiegabile non e' affidabile in produzione.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from scout.contract.schema import (
+    Bucket,
+    Score,
+    ScoreComponent,
+    Severity,
+    Signal,
+)
+
+SEVERITY_POINTS: dict[Severity, float] = {
+    Severity.INFO: 5.0,
+    Severity.LOW: 15.0,
+    Severity.MEDIUM: 35.0,
+    Severity.HIGH: 60.0,
+    Severity.CRITICAL: 85.0,
+}
+
+# soglie: (soglia_inferiore_usd, fattore)
+TVL_STEPS: tuple[tuple[float, float], ...] = (
+    (100.0, 0.55),
+    (1_000.0, 0.75),
+    (10_000.0, 0.90),
+    (100_000.0, 1.05),
+    (1_000_000.0, 1.25),
+    (float("inf"), 1.45),
+)
+
+EXPLOITABILITY: dict[str, float] = {
+    "permissionless": 1.00,
+    "role_gated": 0.75,
+    "offchain_dependent": 0.60,
+}
+
+BUCKETS: tuple[tuple[float, Bucket], ...] = (
+    (30.0, Bucket.NOISE),
+    (55.0, Bucket.WATCH),
+    (75.0, Bucket.DEEP),
+    (100.01, Bucket.ALERT),
+)
+
+# pattern che ignorano la soglia: bombe a orologeria
+ALWAYS_ALERT_RULES = {"R01_UNPROTECTED_INIT", "R07_HONEYPOT_TOKEN"}
+
+
+@dataclass(frozen=True)
+class ScoreInput:
+    signals: list[Signal]
+    tvl_usd: float
+    tvl_confidence: str = "none"
+    exploitability: str = "permissionless"
+    age_seconds: float = 0.0
+    family_seen_count: int = 0
+    known_safe_implementation: bool = False
+
+
+def pattern_score(signals: list[Signal]) -> float:
+    """max(s_i) + 25% degli altri: due vulnerabilita' medie non fanno una critica."""
+    if not signals:
+        return 0.0
+    weighted = sorted(
+        (SEVERITY_POINTS[s.severity] * s.confidence for s in signals), reverse=True
+    )
+    total = weighted[0] + 0.25 * sum(weighted[1:])
+    return min(total, 100.0)
+
+
+def tvl_factor(tvl_usd: float) -> float:
+    for threshold, factor in TVL_STEPS:
+        if tvl_usd < threshold:
+            return factor
+    return TVL_STEPS[-1][1]
+
+
+def freshness_factor(age_seconds: float) -> float:
+    if age_seconds < 3_600:
+        return 1.00
+    if age_seconds < 86_400:
+        return 0.92
+    if age_seconds < 7 * 86_400:
+        return 0.85
+    return 0.80
+
+
+def penalties(inp: ScoreInput) -> tuple[float, list[str]]:
+    total = 0.0
+    notes: list[str] = []
+    if inp.family_seen_count > 50:
+        total += 10.0
+        notes.append(f"famiglia vista {inp.family_seen_count}x")
+    if inp.known_safe_implementation:
+        total += 15.0
+        notes.append("implementazione nota e verificata")
+    if inp.tvl_confidence == "none":
+        total += 5.0
+        notes.append("TVL non stimabile")
+    return min(total, 25.0), notes
+
+
+def bucket_for(value: float, signals: list[Signal]) -> Bucket:
+    if any(s.rule_id in ALWAYS_ALERT_RULES for s in signals) and value >= 55.0:
+        return Bucket.ALERT
+    for threshold, bucket in BUCKETS:
+        if value < threshold:
+            return bucket
+    return Bucket.ALERT
+
+
+def score_finding(inp: ScoreInput) -> Score:
+    pat = pattern_score(inp.signals)
+    tvl = tvl_factor(inp.tvl_usd)
+    expl = EXPLOITABILITY.get(inp.exploitability, 1.0)
+    fresh = freshness_factor(inp.age_seconds)
+    pen, pen_notes = penalties(inp)
+
+    value = max(0.0, min(100.0, pat * tvl * expl * fresh - pen))
+    value = round(value, 2)
+
+    components = [
+        ScoreComponent(name="pattern", value=round(pat, 2), note="max + 25% secondari"),
+        ScoreComponent(name="tvl_factor", value=tvl, note=f"${inp.tvl_usd:,.0f}"),
+        ScoreComponent(name="exploitability_factor", value=expl, note=inp.exploitability),
+        ScoreComponent(name="freshness_factor", value=fresh, note=f"{inp.age_seconds:.0f}s"),
+        ScoreComponent(name="penalties", value=-pen, note="; ".join(pen_notes)),
+    ]
+    return Score(value=value, bucket=bucket_for(value, inp.signals), components=components)

@@ -1,0 +1,203 @@
+"""Fast path end-to-end: blocco -> deployment -> analisi -> Finding.
+
+Nessun I/O dentro analyze_code: tutto cio' che serve viene fetched prima,
+in batch. E' questa separazione che tiene il p95 sotto il secondo.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Awaitable, Callable
+
+from scout.chains.evm import EvmChain
+from scout.contract.ids import event_id, family_key, finding_id, ulid
+from scout.contract.schema import (
+    ChainRef,
+    ContractRef,
+    DedupInfo,
+    Finding,
+    Links,
+    Score,
+    Stage,
+    Tvl,
+)
+from scout.fastpath.disasm import Disassembly
+from scout.fastpath.hashes import analyze_code
+from scout.fastpath.proxy import detect_proxy
+from scout.fastpath.rules import RuleContext, run_rules
+from scout.fastpath.score import ScoreInput, score_finding
+from scout.ingest.block_reader import DeploymentRecord, read_block
+
+EXPLORERS = {
+    "base": "https://basescan.org/address/{}",
+    "ethereum": "https://etherscan.io/address/{}",
+    "arbitrum": "https://arbiscan.io/address/{}",
+    "optimism": "https://optimistic.etherscan.io/address/{}",
+    "bsc": "https://bscscan.com/address/{}",
+    "polygon": "https://polygonscan.com/address/{}",
+}
+
+
+@dataclass
+class BlockStats:
+    number: int = 0
+    txs: int = 0
+    deployments: int = 0
+    analyzed: int = 0
+    ms: float = 0.0
+
+
+@dataclass
+class ScanStats:
+    blocks: int = 0
+    txs: int = 0
+    deployments: int = 0
+    analyzed: int = 0
+    findings: int = 0
+    by_rule: dict[str, int] = field(default_factory=dict)
+    by_proxy: dict[str, int] = field(default_factory=dict)
+    by_compiler: dict[str, int] = field(default_factory=dict)
+    block_ms: list[float] = field(default_factory=list)
+    errors: int = 0
+
+    @property
+    def p50_ms(self) -> float:
+        return _pct(self.block_ms, 50)
+
+    @property
+    def p95_ms(self) -> float:
+        return _pct(self.block_ms, 95)
+
+
+def _pct(values: list[float], p: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    k = max(0, min(len(ordered) - 1, int(round(p / 100 * (len(ordered) - 1)))))
+    return round(ordered[k], 1)
+
+
+async def analyze_block(chain: EvmChain, number: int) -> tuple[list[Finding], BlockStats]:
+    t0 = time.perf_counter()
+    block, deployments = await read_block(chain, number)
+    stats = BlockStats(number=number, txs=len(block["transactions"]), deployments=len(deployments))
+
+    if not deployments:
+        stats.ms = (time.perf_counter() - t0) * 1000
+        return [], stats
+
+    codes = await chain.code_many([d.address for d in deployments], number)
+    storage = await chain.rpc.batch(
+        [
+            ("eth_getStorageAt", [d.address, slot, hex(number)])
+            for d in deployments
+            for slot in (
+                "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+                "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103",
+            )
+        ]
+    )
+    per_contract = 2
+    findings: list[Finding] = []
+    for i, (dep, code) in enumerate(zip(deployments, codes)):
+        slots = storage[i * per_contract : (i + 1) * per_contract]
+        st = {
+            "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc": slots[0] or "0x0",
+            "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103": slots[1] or "0x0",
+        }
+        finding = analyze_deployment(chain, dep, code, st, block["timestamp"])
+        if finding:
+            findings.append(finding)
+            stats.analyzed += 1
+    stats.ms = (time.perf_counter() - t0) * 1000
+    return findings, stats
+
+
+def analyze_deployment(
+    chain: EvmChain,
+    dep: DeploymentRecord,
+    code: str,
+    storage: dict[str, str],
+    timestamp_hex: str,
+) -> Finding | None:
+    if not code or code == "0x":
+        return None
+
+    info = analyze_code(code)
+    proxy = detect_proxy(code, storage)
+    disasm = Disassembly.build(bytes.fromhex(code[2:]))
+    ctx = RuleContext(disasm=disasm, proxy=proxy, eip6780=chain.cfg.eip6780)
+    signals = run_rules(ctx)
+
+    age = max(0.0, time.time() - int(timestamp_hex, 16))
+    score: Score = score_finding(
+        ScoreInput(
+            signals=signals,
+            tvl_usd=0.0,
+            tvl_confidence="none",
+            exploitability="permissionless",
+            age_seconds=age,
+        )
+    )
+
+    explorer = EXPLORERS.get(chain.cfg.name, "https://example.org/address/{}")
+    return Finding(
+        event_id=ulid(),
+        finding_id=finding_id(dep.chain_id, dep.address),
+        stage=Stage.FAST,
+        emitted_at=datetime.now(timezone.utc),
+        chain=ChainRef(
+            id=dep.chain_id,
+            name=chain.cfg.name,
+            block=dep.block_number,
+            block_hash=dep.block_hash,
+        ),
+        contract=ContractRef(
+            address=dep.address,
+            deployer=dep.deployer,
+            tx_hash=dep.tx_hash,
+            code_hash=info.code_hash,
+            code_hash_skeleton=info.skeleton_hash,
+            size_bytes=info.size,
+            compiler=info.compiler,
+            proxy=proxy,
+        ),
+        signals=signals,
+        tvl=Tvl(usd_estimate=0.0, confidence="none", method="none"),
+        score=score,
+        dedup=DedupInfo(family_key=family_key(info.skeleton_hash)),
+        links=Links(explorer=explorer.format(dep.address)),
+    )
+
+
+async def scan(
+    chain: EvmChain,
+    start: int,
+    end: int,
+    on_finding: Callable[[Finding], Awaitable[None]] | None = None,
+) -> ScanStats:
+    total = ScanStats()
+    for number in range(start, end + 1):
+        try:
+            findings, stats = await analyze_block(chain, number)
+        except Exception:  # noqa: BLE001 - un blocco rotto non ferma il backfill
+            total.errors += 1
+            continue
+        total.blocks += 1
+        total.txs += stats.txs
+        total.deployments += stats.deployments
+        total.analyzed += stats.analyzed
+        total.block_ms.append(stats.ms)
+        for f in findings:
+            total.findings += 1
+            for s in f.signals:
+                total.by_rule[s.rule_id] = total.by_rule.get(s.rule_id, 0) + 1
+            if f.contract.proxy:
+                total.by_proxy[f.contract.proxy.kind] = total.by_proxy.get(f.contract.proxy.kind, 0) + 1
+            comp = f.contract.compiler or "unknown"
+            total.by_compiler[comp] = total.by_compiler.get(comp, 0) + 1
+            if on_finding:
+                await on_finding(f)
+    return total
