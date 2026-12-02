@@ -1,6 +1,15 @@
 """Scoring: funzione pura, testabile, spiegabile.
 
-    score = clamp(pattern * tvl * exploitability * freshness - penalties, 0, 100)
+    score = clamp(pattern * value_amp * exploitability * freshness - penalties, 0, 100)
+
+Principio: la PERICOLOSITA' e' intrinseca al codice (quanto e' attaccabile /
+modificabile), e va colta PRIMA che entrino i soldi. Percio':
+  - `pattern` (gravita' x confidenza delle regole) e `exploitability` sono il cuore;
+  - il valore custodito (TVL) e' solo un AMPLIFICATORE (>= 1.0): arricchisce la
+    priorita' se i soldi ci sono, ma non abbassa mai la pericolosita' se il
+    contratto e' ancora vuoto. Un vault svuotato ma scippabile resta pericoloso.
+  - le regole di "takeover" (chiunque diventa owner / il codice puo' essere
+    sostituito) non scendono mai sotto DEEP, con o senza fondi.
 
 Ogni fattore finisce in `components[]` cosi' il bot whitehat puo' loggare *perche*
 ha deciso di agire. Uno score non spiegabile non e' affidabile in produzione.
@@ -26,12 +35,12 @@ SEVERITY_POINTS: dict[Severity, float] = {
     Severity.CRITICAL: 85.0,
 }
 
+# amplificatore di valore: SOLO >= 1.0. Il TVL non sopprime mai la pericolosita'
+# (un contratto vuoto ma attaccabile resta pericoloso); semmai la amplifica.
 # soglie: (soglia_inferiore_usd, fattore)
 TVL_STEPS: tuple[tuple[float, float], ...] = (
-    (100.0, 0.55),
-    (1_000.0, 0.75),
-    (10_000.0, 0.90),
-    (100_000.0, 1.05),
+    (1_000.0, 1.00),
+    (100_000.0, 1.10),
     (1_000_000.0, 1.25),
     (float("inf"), 1.45),
 )
@@ -101,15 +110,17 @@ def penalties(inp: ScoreInput) -> tuple[float, list[str]]:
     if inp.known_safe_implementation:
         total += 15.0
         notes.append("implementazione nota e verificata")
-    if inp.tvl_confidence == "none":
-        total += 5.0
-        notes.append("TVL non stimabile")
+    # NB: NON si penalizza il TVL assente/ignoto: un contratto ancora vuoto non e'
+    # meno pericoloso. Il valore conta solo come amplificatore (vedi tvl_factor).
     return min(total, 25.0), notes
 
 
 def bucket_for(value: float, signals: list[Signal]) -> Bucket:
-    if any(s.rule_id in ALWAYS_ALERT_RULES for s in signals) and value >= 55.0:
-        return Bucket.ALERT
+    # regole di takeover (chiunque prende il controllo / il codice e' sostituibile):
+    # la pericolosita' e' intrinseca -> mai sotto DEEP, anche a fondi zero; ALERT se
+    # il punteggio di vulnerabilita' e' alto. Non dipende dal TVL.
+    if any(s.rule_id in ALWAYS_ALERT_RULES for s in signals):
+        return Bucket.ALERT if value >= 50.0 else Bucket.DEEP
     for threshold, bucket in BUCKETS:
         if value < threshold:
             return bucket

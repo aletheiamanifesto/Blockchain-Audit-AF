@@ -164,10 +164,12 @@ def test_score_end_to_end():
     ]
 
 
-def test_tvl_factor_is_piecewise():
-    assert tvl_factor(0) == 0.55
-    assert tvl_factor(99.99) == 0.55
-    assert tvl_factor(100) == 0.75
+def test_tvl_factor_amplifies_only():
+    # amplificatore >= 1.0: un contratto vuoto NON viene penalizzato
+    assert tvl_factor(0) == 1.00
+    assert tvl_factor(999) == 1.00
+    assert tvl_factor(50_000) == 1.10
+    assert tvl_factor(100_000) == 1.25
     assert tvl_factor(1_000_000) == 1.45
     assert tvl_factor(10**12) == 1.45
 
@@ -197,6 +199,20 @@ def test_always_alert_override():
         )
     )
     assert s.value >= 55 and s.bucket.value == "alert"
+
+
+def test_empty_but_exploitable_is_not_noise():
+    # contratto ANCORA VUOTO ma scippabile (chiunque diventa owner): la pericolosita'
+    # e' intrinseca -> non deve finire in NOISE solo perche' il TVL e' 0.
+    s = score_finding(
+        ScoreInput(
+            signals=[_sig("R01_UNPROTECTED_INIT", Severity.CRITICAL, 0.62)],
+            tvl_usd=0,
+            tvl_confidence="none",
+            age_seconds=60,
+        )
+    )
+    assert s.bucket.value in ("deep", "alert")
 
 
 # -------------------------------------------------------------------- ids
