@@ -26,6 +26,7 @@ from scout.contract.schema import (
     Tvl,
 )
 from scout.fastpath.capability import detect_capability
+from scout.fastpath.codekind import delegation_target
 from scout.fastpath.disasm import Disassembly
 from scout.fastpath.hashes import analyze_code
 from scout.fastpath.proxy import detect_proxy
@@ -135,6 +136,13 @@ def analyze_deployment(
     tvl: Tvl | None = None,
 ) -> Finding | None:
     if not code or code == "0x":
+        return None
+
+    # EIP-7702: il "codice" e' un puntatore (0xef0100 + indirizzo), non un programma.
+    # Disassemblarlo genererebbe segnali fantasma dai byte dell'indirizzo (un 0x32
+    # sembra ORIGIN, 0xff sembra SELFDESTRUCT). Il pericolo vero sta nell'implementazione
+    # puntata, non nel puntatore: qui lo saltiamo (resta contato tra i "nuovi").
+    if delegation_target(code) is not None:
         return None
 
     info = analyze_code(code)
