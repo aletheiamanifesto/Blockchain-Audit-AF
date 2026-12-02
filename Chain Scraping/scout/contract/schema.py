@@ -87,6 +87,9 @@ class ContractRef(_Base):
     compiler: str | None = None
     verified: bool = False
     proxy: ProxyInfo | None = None
+    delegation: str | None = None
+    """EIP-7702: se valorizzato, questo conto e' una DELEGA e i segnali/capability
+    sono dedotti dal codice dell'implementazione puntata (questo indirizzo)."""
 
 
 class Signal(_Base):

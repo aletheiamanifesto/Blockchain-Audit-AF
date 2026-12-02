@@ -134,16 +134,20 @@ def analyze_deployment(
     storage: dict[str, str],
     timestamp_hex: str,
     tvl: Tvl | None = None,
+    impl_code: str | None = None,
 ) -> Finding | None:
     if not code or code == "0x":
         return None
 
     # EIP-7702: il "codice" e' un puntatore (0xef0100 + indirizzo), non un programma.
-    # Disassemblarlo genererebbe segnali fantasma dai byte dell'indirizzo (un 0x32
-    # sembra ORIGIN, 0xff sembra SELFDESTRUCT). Il pericolo vero sta nell'implementazione
-    # puntata, non nel puntatore: qui lo saltiamo (resta contato tra i "nuovi").
-    if delegation_target(code) is not None:
-        return None
+    # Disassemblarlo genererebbe segnali fantasma dai byte dell'indirizzo. Il pericolo
+    # sta nell'IMPLEMENTAZIONE puntata: seguiamo la freccia e analizziamo quel codice,
+    # tenendo come indirizzo del finding il conto delegante.
+    delegate_to = delegation_target(code)
+    if delegate_to is not None:
+        if not impl_code or impl_code == "0x":
+            return None  # delega verso un conto senza codice: nulla da analizzare
+        code = impl_code  # d'ora in poi si analizza l'implementazione
 
     info = analyze_code(code)
     proxy = detect_proxy(code, storage)
@@ -195,6 +199,7 @@ def analyze_deployment(
             size_bytes=info.size,
             compiler=info.compiler,
             proxy=proxy,
+            delegation=delegate_to,
         ),
         signals=signals,
         tvl=tvl,
@@ -221,14 +226,27 @@ async def analyze_block_logs(chain: EvmChain, number: int, tvl: bool = False) ->
         [("eth_getStorageAt", [d.address, slot, hex(number)])
          for d in deployments for slot in _PROXY_SLOTS]
     )
+    # EIP-7702: per i conti delegati seguiamo la freccia e scarichiamo il codice
+    # dell'implementazione puntata (un solo batch), cosi' l'analisi lavora sul codice vero.
+    targets = {
+        t: None
+        for d in deployments
+        if (t := delegation_target(code_map.get(d.address, "0x"))) is not None
+    }
+    if targets:
+        impls = await chain.code_many(list(targets), number)
+        targets = dict(zip(targets, impls))
+
     per = len(_PROXY_SLOTS)
     findings: list[Finding] = []
     for i, dep in enumerate(deployments):
         slots = storage[i * per : (i + 1) * per]
         st = {_PROXY_SLOTS[0]: slots[0] or "0x0", _PROXY_SLOTS[1]: slots[1] or "0x0"}
         tvl_obj = await estimate_tvl(chain, dep.address, number) if tvl else None
+        own = code_map.get(dep.address, "0x")
+        impl = targets.get(delegation_target(own)) if targets else None
         finding = analyze_deployment(
-            chain, dep, code_map.get(dep.address, "0x"), st, block["timestamp"], tvl_obj)
+            chain, dep, own, st, block["timestamp"], tvl_obj, impl_code=impl)
         if finding:
             findings.append(finding)
             stats.analyzed += 1
