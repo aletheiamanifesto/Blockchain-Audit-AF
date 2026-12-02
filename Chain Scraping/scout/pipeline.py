@@ -6,6 +6,7 @@ in batch. E' questa separazione che tiene il p95 sotto il secondo.
 
 from __future__ import annotations
 
+import asyncio
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -137,6 +138,14 @@ def analyze_deployment(
     ctx = RuleContext(disasm=disasm, proxy=proxy, eip6780=chain.cfg.eip6780)
     signals = run_rules(ctx)
 
+    # nessun segnale => nessun finding (il contratto resta contato tra i "nuovi",
+    # ma non inonda l'output di rumore). La regola primaria (severita' massima)
+    # da' il finding_id stabile per upsert lato consumer.
+    if not signals:
+        return None
+    _rank = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+    primary = max(signals, key=lambda s: _rank.get(s.severity.value, 0)).rule_id
+
     age = max(0.0, time.time() - int(timestamp_hex, 16))
     score: Score = score_finding(
         ScoreInput(
@@ -151,7 +160,7 @@ def analyze_deployment(
     explorer = EXPLORERS.get(chain.cfg.name, "https://example.org/address/{}")
     return Finding(
         event_id=ulid(),
-        finding_id=finding_id(dep.chain_id, dep.address),
+        finding_id=finding_id(dep.chain_id, dep.address, primary),
         stage=Stage.FAST,
         emitted_at=datetime.now(timezone.utc),
         chain=ChainRef(
@@ -214,16 +223,32 @@ async def scan(
     end: int,
     on_finding: Callable[[Finding], Awaitable[None]] | None = None,
     discover: str = "direct",
+    concurrency: int = 6,
 ) -> ScanStats:
-    """discover: 'direct' (solo creazioni top-level) | 'logs' (anche factory, via log)."""
+    """discover: 'direct' (solo creazioni top-level) | 'logs' (anche factory, via log).
+
+    I blocchi sono processati in parallelo (fino a `concurrency`) con un semaforo:
+    la latenza e' dominata dai round-trip RPC, quindi la concorrenza abbatte il
+    wall-clock senza caricare la CPU. I risultati si aggregano appena arrivano.
+    """
     analyze = analyze_block_logs if discover == "logs" else analyze_block
     total = ScanStats()
-    for number in range(start, end + 1):
-        try:
-            findings, stats = await analyze(chain, number)
-        except Exception:  # noqa: BLE001 - un blocco rotto non ferma il backfill
+    sem = asyncio.Semaphore(max(1, concurrency))
+
+    async def work(number: int):
+        async with sem:
+            try:
+                return await analyze(chain, number)
+            except Exception:  # noqa: BLE001 - un blocco rotto non ferma il backfill
+                return None
+
+    tasks = [asyncio.create_task(work(n)) for n in range(start, end + 1)]
+    for fut in asyncio.as_completed(tasks):
+        res = await fut
+        if res is None:
             total.errors += 1
             continue
+        findings, stats = res
         total.blocks += 1
         total.txs += stats.txs
         total.deployments += stats.deployments
