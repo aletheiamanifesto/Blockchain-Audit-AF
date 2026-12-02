@@ -97,7 +97,7 @@ async def _run_backfill(args: argparse.Namespace) -> int:
         start = end - args.blocks + 1
         try:
             stats = await scan(chain, start, end, sink, discover=args.discover,
-                               concurrency=args.concurrency)
+                               concurrency=args.concurrency, tvl=args.tvl)
         finally:
             if handle:
                 handle.close()
@@ -145,6 +145,32 @@ def _run_deep(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_tvl(args: argparse.Namespace) -> int:
+    """Stima deterministica del valore custodito da un indirizzo (snapshot saldi)."""
+    from scout.enrich import estimate_tvl
+
+    async def go() -> int:
+        cfg = CHAINS[args.chain]
+        chain = EvmChain(cfg)
+        try:
+            t = await estimate_tvl(chain, args.address, args.block)
+        finally:
+            await chain.aclose()
+        print(f"indirizzo    {args.address}")
+        print(f"chain        {cfg.name} (id {cfg.id})   blocco: {args.block or 'latest'}")
+        print(f"USD stimati  ${t.usd_estimate:,.2f}   (confidence: {t.confidence.value}, metodo: {t.method})")
+        if t.assets:
+            print("asset:")
+            for a in t.assets:
+                usd = f"${a.usd:,.2f}" if a.usd is not None else "(non prezzato)"
+                print(f"  - {a.symbol or a.token}: {a.amount}  -> {usd}")
+        else:
+            print("asset:       nessuno (contratto vuoto)")
+        return 0
+
+    return asyncio.run(go())
+
+
 def _run_chains(args: argparse.Namespace) -> int:
     """Matrice di copertura: fast path (scout) x deep stage (baaf famiglia motore)."""
     from scout.deep import BAAF_CHAIN_MAP, baaf_available
@@ -183,6 +209,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="direct = solo creazioni top-level; logs = anche factory (default)")
     b.add_argument("--concurrency", type=int, default=6,
                    help="blocchi processati in parallelo (default 6)")
+    b.add_argument("--tvl", action="store_true",
+                   help="stima il valore custodito da ogni contratto nuovo (snapshot saldi)")
     b.add_argument("--deep", action="store_true",
                    help="esegue il deep stage (baaf) sui finding DEEP/ALERT, inline")
     b.add_argument("--deep-static", action="store_true",
@@ -198,6 +226,12 @@ def main(argv: list[str] | None = None) -> int:
 
     c = sub.add_parser("chains", help="matrice di copertura fast path x deep stage")
     c.set_defaults(func=_run_chains)
+
+    t = sub.add_parser("tvl", help="stima il valore custodito da un indirizzo (snapshot saldi)")
+    t.add_argument("address", help="indirizzo del contratto")
+    t.add_argument("--chain", default="ethereum", choices=sorted(CHAINS))
+    t.add_argument("--block", type=int, default=None, help="blocco (default: latest)")
+    t.set_defaults(func=_run_tvl)
 
     args = p.parse_args(argv)
     return args.func(args)

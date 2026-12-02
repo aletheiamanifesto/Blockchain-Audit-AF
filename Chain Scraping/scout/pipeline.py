@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from functools import partial
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Awaitable, Callable
@@ -30,6 +31,7 @@ from scout.fastpath.proxy import detect_proxy
 from scout.fastpath.rules import RuleContext, run_rules
 from scout.fastpath.score import ScoreInput, score_finding
 from scout.ingest.block_reader import DeploymentRecord, read_block, read_block_logs
+from scout.enrich.tvl import estimate_tvl
 
 # slot EIP-1967 letti in batch (impl + admin)
 _PROXY_SLOTS = (
@@ -86,7 +88,7 @@ def _pct(values: list[float], p: float) -> float:
     return round(ordered[k], 1)
 
 
-async def analyze_block(chain: EvmChain, number: int) -> tuple[list[Finding], BlockStats]:
+async def analyze_block(chain: EvmChain, number: int, tvl: bool = False) -> tuple[list[Finding], BlockStats]:
     t0 = time.perf_counter()
     block, deployments = await read_block(chain, number)
     stats = BlockStats(number=number, txs=len(block["transactions"]), deployments=len(deployments))
@@ -114,7 +116,8 @@ async def analyze_block(chain: EvmChain, number: int) -> tuple[list[Finding], Bl
             "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc": slots[0] or "0x0",
             "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103": slots[1] or "0x0",
         }
-        finding = analyze_deployment(chain, dep, code, st, block["timestamp"])
+        tvl_obj = await estimate_tvl(chain, dep.address, number) if tvl else None
+        finding = analyze_deployment(chain, dep, code, st, block["timestamp"], tvl_obj)
         if finding:
             findings.append(finding)
             stats.analyzed += 1
@@ -128,6 +131,7 @@ def analyze_deployment(
     code: str,
     storage: dict[str, str],
     timestamp_hex: str,
+    tvl: Tvl | None = None,
 ) -> Finding | None:
     if not code or code == "0x":
         return None
@@ -146,12 +150,13 @@ def analyze_deployment(
     _rank = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
     primary = max(signals, key=lambda s: _rank.get(s.severity.value, 0)).rule_id
 
+    tvl = tvl or Tvl(usd_estimate=0.0, confidence="none", method="none")
     age = max(0.0, time.time() - int(timestamp_hex, 16))
     score: Score = score_finding(
         ScoreInput(
             signals=signals,
-            tvl_usd=0.0,
-            tvl_confidence="none",
+            tvl_usd=tvl.usd_estimate,
+            tvl_confidence=tvl.confidence.value,
             exploitability="permissionless",
             age_seconds=age,
         )
@@ -180,14 +185,14 @@ def analyze_deployment(
             proxy=proxy,
         ),
         signals=signals,
-        tvl=Tvl(usd_estimate=0.0, confidence="none", method="none"),
+        tvl=tvl,
         score=score,
         dedup=DedupInfo(family_key=family_key(info.skeleton_hash)),
         links=Links(explorer=explorer.format(dep.address)),
     )
 
 
-async def analyze_block_logs(chain: EvmChain, number: int) -> tuple[list[Finding], BlockStats]:
+async def analyze_block_logs(chain: EvmChain, number: int, tvl: bool = False) -> tuple[list[Finding], BlockStats]:
     """Come analyze_block ma con discovery basata sui log (cattura le factory).
 
     Riusa il bytecode gia' recuperato da read_block_logs: l'unico fetch aggiuntivo
@@ -209,7 +214,9 @@ async def analyze_block_logs(chain: EvmChain, number: int) -> tuple[list[Finding
     for i, dep in enumerate(deployments):
         slots = storage[i * per : (i + 1) * per]
         st = {_PROXY_SLOTS[0]: slots[0] or "0x0", _PROXY_SLOTS[1]: slots[1] or "0x0"}
-        finding = analyze_deployment(chain, dep, code_map.get(dep.address, "0x"), st, block["timestamp"])
+        tvl_obj = await estimate_tvl(chain, dep.address, number) if tvl else None
+        finding = analyze_deployment(
+            chain, dep, code_map.get(dep.address, "0x"), st, block["timestamp"], tvl_obj)
         if finding:
             findings.append(finding)
             stats.analyzed += 1
@@ -224,14 +231,17 @@ async def scan(
     on_finding: Callable[[Finding], Awaitable[None]] | None = None,
     discover: str = "direct",
     concurrency: int = 6,
+    tvl: bool = False,
 ) -> ScanStats:
     """discover: 'direct' (solo creazioni top-level) | 'logs' (anche factory, via log).
 
     I blocchi sono processati in parallelo (fino a `concurrency`) con un semaforo:
     la latenza e' dominata dai round-trip RPC, quindi la concorrenza abbatte il
     wall-clock senza caricare la CPU. I risultati si aggregano appena arrivano.
+    tvl=True stima il valore custodito da ogni contratto nuovo (snapshot di saldi).
     """
-    analyze = analyze_block_logs if discover == "logs" else analyze_block
+    base = analyze_block_logs if discover == "logs" else analyze_block
+    analyze = partial(base, tvl=tvl)
     total = ScanStats()
     sem = asyncio.Semaphore(max(1, concurrency))
 
