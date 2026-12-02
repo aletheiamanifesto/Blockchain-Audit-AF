@@ -58,6 +58,15 @@ else
   python -m pip install -q -e . && ok "Framework installato (minimo)." || { warn "pip install fallito."; exit 1; }
 fi
 
+# Dipendenze del fast path scout (pacchetto in "Chain Scraping/")
+if [ -f "Chain Scraping/requirements.txt" ]; then
+  if python -m pip install -q -r "Chain Scraping/requirements.txt"; then
+    ok "Dipendenze scout installate (fast path)."
+  else
+    warn "Dipendenze scout: installazione parziale (fast path potrebbe non partire)."
+  fi
+fi
+
 # ---------------------------------------------------------------- .env
 if [ ! -f .env ]; then
   cp .env.example .env
@@ -68,20 +77,33 @@ fi
 
 # ---------------------------------------------------------------- Foundry (EVM)
 if [ "$WANT_EVM" = 1 ]; then
+  export PATH="$HOME/.foundry/bin:$PATH"
   if have forge; then
     ok "Foundry già presente ($(forge --version 2>/dev/null | head -1))."
   else
     b "Installo Foundry (dinamico EVM)..."
-    if curl -fsSL https://foundry.paradigm.xyz | bash >/dev/null 2>&1; then
-      # foundryup viene installato in ~/.foundry/bin
-      export PATH="$HOME/.foundry/bin:$PATH"
-      if have foundryup && foundryup >/dev/null 2>&1; then
-        ok "Foundry installato."
+    # 1) via ufficiale (foundryup)
+    if curl -fsSL https://foundry.paradigm.xyz | bash >/dev/null 2>&1 && have foundryup; then
+      foundryup >/dev/null 2>&1 && have forge && ok "Foundry installato (foundryup)."
+    fi
+    # 2) fallback: tarball di release da GitHub (dove foundryup/attestation sono bloccati)
+    if ! have forge; then
+      warn "foundryup non disponibile; provo il tarball di release da GitHub..."
+      case "$(uname -m)" in
+        x86_64)        FARCH=amd64 ;;
+        aarch64|arm64) FARCH=arm64 ;;
+        *)             FARCH=amd64 ;;
+      esac
+      FURL="https://github.com/foundry-rs/foundry/releases/download/stable/foundry_stable_linux_${FARCH}.tar.gz"
+      mkdir -p "$HOME/.foundry/bin"
+      if curl -fsSL -o /tmp/foundry.tgz "$FURL" \
+         && tar -xzf /tmp/foundry.tgz -C "$HOME/.foundry/bin" forge cast anvil chisel 2>/dev/null; then
+        chmod +x "$HOME/.foundry/bin/"forge "$HOME/.foundry/bin/"cast "$HOME/.foundry/bin/"anvil 2>/dev/null
+        have forge && ok "Foundry installato (tarball GitHub)." || warn "Estrazione Foundry non riuscita."
       else
-        warn "foundryup non completato: apri una nuova shell e lancia 'foundryup'."
+        warn "Installazione Foundry fallita (rete?). Manuale: https://getfoundry.sh"
       fi
-    else
-      warn "Installazione Foundry fallita (rete?). Manuale: https://getfoundry.sh"
+      rm -f /tmp/foundry.tgz
     fi
   fi
 else
