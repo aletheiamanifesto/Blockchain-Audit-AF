@@ -25,6 +25,7 @@ from scout.contract.schema import (
     Stage,
     Tvl,
 )
+from scout.fastpath.capability import detect_capability
 from scout.fastpath.disasm import Disassembly
 from scout.fastpath.hashes import analyze_code
 from scout.fastpath.proxy import detect_proxy
@@ -151,6 +152,7 @@ def analyze_deployment(
     primary = max(signals, key=lambda s: _rank.get(s.severity.value, 0)).rule_id
 
     tvl = tvl or Tvl(usd_estimate=0.0, confidence="none", method="none")
+    cap = detect_capability(disasm)   # potenziale d'impatto dal codice (indip. dai fondi)
     age = max(0.0, time.time() - int(timestamp_hex, 16))
     score: Score = score_finding(
         ScoreInput(
@@ -159,6 +161,8 @@ def analyze_deployment(
             tvl_confidence=tvl.confidence.value,
             exploitability="permissionless",
             age_seconds=age,
+            value_capability=cap.factor,
+            capability_label=cap.summary,
         )
     )
 

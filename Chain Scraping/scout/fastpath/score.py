@@ -71,6 +71,10 @@ class ScoreInput:
     age_seconds: float = 0.0
     family_seen_count: int = 0
     known_safe_implementation: bool = False
+    value_capability: float = 1.0
+    """Amplificatore d'impatto dedotto dal CODICE (cosa il contratto sa fare col
+    valore: token/custodia/defi). >= 1.0. Usato col massimo tra questo e il TVL."""
+    capability_label: str = ""
 
 
 def pattern_score(signals: list[Signal]) -> float:
@@ -130,16 +134,24 @@ def bucket_for(value: float, signals: list[Signal]) -> Bucket:
 def score_finding(inp: ScoreInput) -> Score:
     pat = pattern_score(inp.signals)
     tvl = tvl_factor(inp.tvl_usd)
+    cap = max(1.0, inp.value_capability)
+    # impatto = il massimo tra valore REALE (TVL) e POTENZIALE (capability dal codice):
+    # un vault vuoto ma fatto per custodire fondi amplifica gia' ora.
+    amp = max(tvl, cap)
+    if amp == cap and cap > tvl:
+        amp_note = f"capability: {inp.capability_label or 'codice di valore'} (x{cap})"
+    else:
+        amp_note = f"TVL ${inp.tvl_usd:,.0f} (x{tvl})"
     expl = EXPLOITABILITY.get(inp.exploitability, 1.0)
     fresh = freshness_factor(inp.age_seconds)
     pen, pen_notes = penalties(inp)
 
-    value = max(0.0, min(100.0, pat * tvl * expl * fresh - pen))
+    value = max(0.0, min(100.0, pat * amp * expl * fresh - pen))
     value = round(value, 2)
 
     components = [
         ScoreComponent(name="pattern", value=round(pat, 2), note="max + 25% secondari"),
-        ScoreComponent(name="tvl_factor", value=tvl, note=f"${inp.tvl_usd:,.0f}"),
+        ScoreComponent(name="tvl_factor", value=amp, note=amp_note),
         ScoreComponent(name="exploitability_factor", value=expl, note=inp.exploitability),
         ScoreComponent(name="freshness_factor", value=fresh, note=f"{inp.age_seconds:.0f}s"),
         ScoreComponent(name="penalties", value=-pen, note="; ".join(pen_notes)),
