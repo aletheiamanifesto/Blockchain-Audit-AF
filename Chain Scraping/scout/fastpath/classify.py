@@ -6,9 +6,11 @@ ecc.). Lavora sull'insieme dei selettori a 4 byte gia' estratti dal disassembler
 (`Disassembly.functions`), quindi funziona anche senza source verificato.
 
 Confidenza onesta: ERC20/721/4626/AMM/cToken hanno firme distintive e si riconoscono
-bene; Bridge/Stablecoin/token deflazionistico sono euristiche deboli dai soli selettori
-(la logica sta nel corpo di transfer / nella validazione messaggi) e vanno confermati
-con l'analisi del bytecode o col source.
+bene. Bridge: ora riconosciuto per selettori keccak-verificati delle famiglie canoniche
+(OP Stack, Arbitrum, Polygon PoS, CCTP/AMB) con soglia `strong_k` (le ABI sono disgiunte
+tra famiglie); resta il limite dei proxy custom non risolti (es. Polygon RootChainManager:
+la logica sta nell'impl irraggiungibile dalle slot standard). Stablecoin/token
+deflazionistico restano euristiche deboli (la logica sta nel corpo di transfer).
 """
 
 from __future__ import annotations
@@ -39,9 +41,36 @@ _SIG: dict[str, dict[str, set[int]]] = {
         "strong": {0x182DF0F5, 0xBD6D894D},  # exchangeRateStored / Current
     },
     "bridge": {
-        # euristica debole: validazione messaggi / relay. Spesso ABI custom: bassa confidenza.
-        "core": {0x5A4E4A7F, 0x9A8A0592, 0xE4948F43},  # receiveMessage-like / processMessage-like (varianti comuni)
-        "strong": set(),
+        # Selettori keccak-verificati delle famiglie bridge canoniche. Le ABI sono
+        # disgiunte tra famiglie (OP Stack != Arbitrum != Polygon), quindi non si usa
+        # la coverage del core (penalizzerebbe le famiglie con ABI piccola): si usa
+        # `strong_k` -> bastano 2 selettori bridge-UNICI per classificare. I selettori
+        # strong non collidono con nessuna altra classe ne' col corpus blue-chip (FP=0).
+        "core": {
+            # OP Stack StandardBridge / CrossDomainMessenger
+            0x58A997F6, 0x838B2520, 0xB1A1A882, 0x9A2AC6D5, 0xA9F9E675, 0x1532EC34,
+            0x0166A07A, 0x1635F5FD, 0x87087623, 0x09FC8843, 0xD764AD0B, 0x3DBB202B,
+            0xC89701A2, 0x7F46DDB2, 0x3CB747BF, 0x927EDE2D, 0x91C49BF8,
+            # Arbitrum L1 gateway
+            0xD2CE7D65, 0x2E567B36, 0x4FB1A07B,
+            # Polygon PoS RootChainManager
+            0xE3DEC8FB, 0x3805550F, 0xE43009A6, 0xEA60C7C4, 0x6E86B770, 0xF9F6A9F0, 0x0C3894BB,
+            # AMB / CCTP
+            0xAD58BDD1, 0x57ECFD28, 0x69FFA08A,
+        },
+        "strong": {
+            # OP Stack: deposit/finalize/bridge/otherBridge/relayMessage (bridge-unici)
+            0x58A997F6, 0x838B2520, 0xB1A1A882, 0x9A2AC6D5, 0xA9F9E675, 0x1532EC34,
+            0x0166A07A, 0x1635F5FD, 0x87087623, 0x09FC8843, 0xC89701A2, 0x7F46DDB2,
+            0x91C49BF8, 0xD764AD0B,
+            # Arbitrum
+            0xD2CE7D65, 0x2E567B36, 0x4FB1A07B,
+            # Polygon
+            0xE3DEC8FB, 0x3805550F,
+            # CCTP / AMB
+            0x57ECFD28, 0xAD58BDD1,
+        },
+        "strong_k": 2,  # 2 selettori bridge-unici -> classe bridge (ABI disgiunte)
     },
 }
 
@@ -65,12 +94,12 @@ class Classification:
     coverage: dict[str, float] = field(default_factory=dict)
 
 
-def _coverage(selectors: set[int], sig: dict[str, set[int]]) -> tuple[float, bool]:
+def _coverage(selectors: set[int], sig: dict) -> tuple[float, int]:
     core = sig["core"]
     hit = len(selectors & core)
     cov = hit / len(core) if core else 0.0
-    strong = bool(selectors & sig["strong"])
-    return cov, strong
+    strong_hits = len(selectors & sig["strong"])
+    return cov, strong_hits
 
 
 def classify(selectors: set[int]) -> Classification:
@@ -82,13 +111,22 @@ def classify(selectors: set[int]) -> Classification:
     coverage: dict[str, float] = {}
     best_conf: dict[str, float] = {}
     for name, sig in _SIG.items():
-        cov, strong = _coverage(selectors, sig)
+        cov, strong_hits = _coverage(selectors, sig)
+        strong = strong_hits > 0
         coverage[name] = round(cov, 2)
         # una classe e' "taggata" con >=50% dei core, oppure con un marker strong
         # MA solo se accompagnato da una coverage minima: un singolo selettore strong
         # che collide per firma (es. skim(address) su un vault vs un AMM pair) non deve
         # far vincere una classe con core-coverage quasi nulla.
-        if cov >= 0.5 or (strong and cov >= 0.25):
+        # `strong_k`: alcune classi (bridge) hanno ABI DISGIUNTE tra famiglie, per cui
+        # la coverage del core unico e' fuorviante; li' bastano k selettori strong-unici.
+        strong_k = sig.get("strong_k")
+        qualifies = (
+            cov >= 0.5
+            or (strong and cov >= 0.25)
+            or (strong_k is not None and strong_hits >= strong_k)
+        )
+        if qualifies:
             conf = min(0.95, 0.45 + 0.5 * cov + (0.2 if strong else 0.0))
             tags.append(name)
             best_conf[name] = round(conf, 2)

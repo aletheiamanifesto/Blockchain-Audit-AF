@@ -387,6 +387,21 @@
       "tvl_usd": 0,
       "overlay": null,
       "note": "Venus vUSDC implementation"
+    },
+    {
+      "name": "neg_op_l1bridge_impl",
+      "label": "safe",
+      "tier": "blue_chip",
+      "file": "neg_op_l1bridge_impl.hex",
+      "source": "mainnet:eth:0xb37a11aadf167b2f0b8dd85372de4bc66cd4a891@block26550790",
+      "chain": "eth",
+      "expect_rules": [],
+      "fired_rules": [
+        "R05_TX_ORIGIN"
+      ],
+      "tvl_usd": 0,
+      "overlay": null,
+      "note": "Optimism L1StandardBridge impl (classe=bridge; INV-BRIDGE-MINT-BACKED): deve restare sotto soglia"
     }
   ]
 }

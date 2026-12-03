@@ -8,6 +8,10 @@ ERC20 = {0xA9059CBB, 0x23B872DD, 0x095EA7B3, 0x70A08231, 0x18160DDD, 0xDD62ED3E}
 AMM = {0x0902F1AC, 0x022C0D9F, 0x6A627842, 0x89AFCB44, 0xBC25CF77, 0xFFF6CAE9, 0x0DFE1681, 0xD21220A7}
 VAULT = {0x6E553F65, 0x94BF804D, 0xB460AF94, 0xBA087652, 0x01E1D114, 0x38D52E0F, 0xC6E6F592, 0x07A2D13A}
 CTOKEN = {0xA0712D68, 0xDB006A75, 0xC5EBEAEC, 0x182DF0F5, 0xBD6D894D, 0x6F307DC3}
+# selettori bridge keccak-verificati (vedi scout/fastpath/classify.py)
+OP_BRIDGE = {0x58A997F6, 0xA9F9E675, 0x0166A07A, 0x87087623, 0x09FC8843, 0xC89701A2, 0x3CB747BF}
+ARB_GATEWAY = {0xD2CE7D65, 0x2E567B36}  # outboundTransfer + finalizeInboundTransfer
+POLYGON = {0xE3DEC8FB, 0x3805550F}      # depositFor + exit(bytes)
 
 
 def test_empty_is_unknown():
@@ -52,3 +56,34 @@ def test_single_strong_collision_does_not_hijack_class():
     c = classify(VAULT | ERC20 | {0xBC25CF77})
     assert c.primary == "erc4626_vault"
     assert "amm_pair" not in c.tags
+
+
+# --- bridge (famiglie disgiunte, strong_k=2) ------------------------------- #
+
+def test_bridge_op_stack():
+    # OP Stack StandardBridge (Optimism/Base/...): molti selettori bridge-unici
+    c = classify(OP_BRIDGE)
+    assert c.primary == "bridge" and "bridge" in c.tags
+
+
+def test_bridge_arbitrum_two_strong():
+    # Arbitrum L1 gateway: bastano i 2 selettori strong (outboundTransfer + finalize)
+    c = classify(ARB_GATEWAY)
+    assert c.primary == "bridge"
+
+
+def test_bridge_polygon_two_strong():
+    c = classify(POLYGON)
+    assert c.primary == "bridge"
+
+
+def test_single_bridge_selector_not_enough():
+    # un solo selettore bridge-unico (strong_k=2) non basta: niente classe bridge
+    c = classify({0x58A997F6})
+    assert c.primary != "bridge" and "bridge" not in c.tags
+
+
+def test_bridge_does_not_fire_on_erc20():
+    # un token normale non deve mai essere letto come bridge
+    c = classify(ERC20)
+    assert "bridge" not in c.tags

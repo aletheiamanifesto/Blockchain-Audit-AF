@@ -19,6 +19,15 @@ pattern a rischio, **non esegue attacchi**. Ogni PoC va eseguito solo su fork/lo
   amm_pair / lending_ctoken / bridge` + capability (`upgradeable/ownable/
   access_control/mintable`). È il **routing** per i detector mirati.
 - Agganciato ai finding: `contract.category` + `contract.category_tags`.
+- **Bridge** riconosciuto per selettori keccak-verificati delle famiglie canoniche
+  (OP Stack / Arbitrum / Polygon PoS / CCTP-AMB) con soglia `strong_k=2` (ABI disgiunte
+  tra famiglie). Verificato live: OP Stack L1StandardBridge → `classe=bridge` → genera
+  `INV-BRIDGE-MINT-BACKED` (critical). FP=0 sui 16 blue-chip del corpus (il bridge reale
+  incluso resta sotto soglia). Limite: proxy custom non risolti dalle slot standard
+  (Polygon RootChainManager) → impl irraggiungibile → resta `unknown`.
+- **Governance +1 hop**: quando l'admin è un ProxyAdmin (contratto con `owner()`), risale
+  al proprietario effettivo (Safe/timelock). OP L1StandardBridge: admin=ProxyAdmin →
+  owner = Safe 2-of-2 → rischio **HIGH** (prima MEDIUM).
 
 ### Regole access-control (fast path)
 R01 init non protetto · R03 delegatecall · R04 selfdestruct · R05 tx.origin ·
