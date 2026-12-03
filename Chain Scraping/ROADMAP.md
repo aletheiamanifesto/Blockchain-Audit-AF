@@ -78,9 +78,15 @@ Non è stato toccato il core delle regole.
 
 ## Roadmap — Fase 2 (detector mirati)
 
-Prerequisito trasversale: **source ingestion** (Blockscout/Etherscan/Sourcify) +
-storage-layout/ruoli. Resta il moltiplicatore di recall (sblocca il caso cToken di
-R11, il burn fattorizzato di R12 e la conferma delle mitigazioni).
+Prerequisito trasversale: **source ingestion** — **primo slice fatto**
+(`scout/ingest/source.py` + `scout source`, via Sourcify v2, aperto/multi-chain).
+Fornisce: verifica del source, **risoluzione proxy custom** (il `MaticProxy` di Polygon
+RootChainManager, che le slot EIP-1967/legacy NON intercettano, risolto all'impl
+`0xF023…`), **selettori dall'ABI** verificato (niente falsi da jump-table/metadata) e
+**storage layout** (variabile→slot). Verificato live end-to-end: proxy custom → impl →
+`classe=bridge` → `INV-BRIDGE-MINT-BACKED`. Resta da fare: usare lo storage-layout per i
+detector cross-function (cToken di R11, burn fattorizzato di R12) e la conferma delle
+mitigazioni, e agganciare l'ingestion al pipeline (ora è on-demand: modulo + CLI).
 
 | # | detector | classe bersaglio | stato |
 |---|----------|------------------|-------|

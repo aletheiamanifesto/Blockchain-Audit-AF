@@ -215,6 +215,32 @@ def _run_governance(args: argparse.Namespace) -> int:
     return asyncio.run(go())
 
 
+def _run_source(args: argparse.Namespace) -> int:
+    """Source ingestion via Sourcify: verifica, risolve i proxy (custom inclusi), ABI/storage."""
+    from scout.ingest.source import fetch_source_http
+
+    chain_id = args.chain_id
+    if chain_id is None:
+        chain_id = CHAINS[args.chain].id if args.chain in CHAINS else 1
+
+    async def go() -> int:
+        bundle = await fetch_source_http(args.address, chain_id=chain_id, base=args.base)
+        if bundle is None:
+            print(f"{args.address} (chain {chain_id}): NON verificato su Sourcify")
+            return 1
+        print(f"indirizzo    {bundle.address}  (chain {chain_id})")
+        print(f"verificato   {bundle.verified}   provider: {bundle.provider}")
+        print(f"contratto    {bundle.contract_name}   compiler: {bundle.compiler}")
+        print(f"proxy        {bundle.is_proxy}" + (f"  tipo: {bundle.proxy_type}" if bundle.is_proxy else ""))
+        for i in bundle.impl_addresses:
+            print(f"  -> impl    {i}")
+        print(f"ABI          {len(bundle.selectors)} funzioni")
+        print(f"storage      {len(bundle.storage)} variabili")
+        return 0
+
+    return asyncio.run(go())
+
+
 def _run_chains(args: argparse.Namespace) -> int:
     """Matrice di copertura: fast path (scout) x deep stage (baaf famiglia motore)."""
     from scout.deep import BAAF_CHAIN_MAP, baaf_available
@@ -441,6 +467,13 @@ def main(argv: list[str] | None = None) -> int:
     iv.add_argument("--chain", default="ethereum", help="chain del registro (default: ethereum)")
     iv.add_argument("--rpc", default=None, help="URL RPC ad-hoc (scavalca --chain)")
     iv.set_defaults(func=_run_invariants)
+
+    sc = sub.add_parser("source", help="source ingestion via Sourcify: verifica, risolve i proxy (custom inclusi), ABI/storage")
+    sc.add_argument("address", help="indirizzo del contratto/proxy")
+    sc.add_argument("--chain", default="ethereum", help="chain del registro, per derivare il chainId (default: ethereum)")
+    sc.add_argument("--chain-id", dest="chain_id", type=int, default=None, help="chainId esplicito (scavalca --chain)")
+    sc.add_argument("--base", default="https://sourcify.dev/server", help="base URL del server Sourcify")
+    sc.set_defaults(func=_run_source)
 
     args = p.parse_args(argv)
     return args.func(args)
