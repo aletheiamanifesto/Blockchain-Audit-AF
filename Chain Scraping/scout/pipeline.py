@@ -21,6 +21,7 @@ from scout.contract.schema import (
     DedupInfo,
     Finding,
     Links,
+    ProxyInfo,
     Score,
     ScoreComponent,
     Stage,
@@ -42,6 +43,24 @@ _PROXY_SLOTS = (
     "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
     "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103",
 )
+
+# Proxy di cui si segue l'implementazione: il guscio contiene solo upgradeTo/admin,
+# mentre initialize()/mint()/honeypot (R01/R10/R07) vivono nell'IMPLEMENTAZIONE.
+# Come per la delega 7702, si analizza il codice puntato tenendo il proxy come
+# indirizzo del finding. I beacon puntano a un contratto-beacon, non al codice:
+# esclusi (andrebbe risolto il loro implementation() con una call).
+_FOLLOW_PROXY_KINDS = frozenset({"eip1967", "eip1822", "eip1167", "clone_with_args"})
+
+
+def _proxy_impl_to_follow(code: str, storage: dict[str, str]) -> str | None:
+    """Indirizzo dell'implementazione da analizzare al posto del guscio proxy, o None.
+
+    La delega 7702 e' gestita a parte da `delegation_target`; qui solo i proxy.
+    """
+    proxy = detect_proxy(code, storage)
+    if proxy is not None and proxy.kind in _FOLLOW_PROXY_KINDS and proxy.implementation:
+        return proxy.implementation
+    return None
 
 EXPLORERS = {
     "base": "https://basescan.org/address/{}",
@@ -141,19 +160,32 @@ def analyze_deployment(
     if not code or code == "0x":
         return None
 
-    # EIP-7702: il "codice" e' un puntatore (0xef0100 + indirizzo), non un programma.
-    # Disassemblarlo genererebbe segnali fantasma dai byte dell'indirizzo. Il pericolo
-    # sta nell'IMPLEMENTAZIONE puntata: seguiamo la freccia e analizziamo quel codice,
-    # tenendo come indirizzo del finding il conto delegante.
+    # Si distinguono l'artefatto DEPLOYATO (identita' del finding: hash, size, indirizzo)
+    # dal codice da ANALIZZARE con le regole. Coincidono per un contratto normale; per
+    # una delega 7702 o un proxy, l'analisi segue la freccia fino all'implementazione.
     delegate_to = delegation_target(code)
+    proxy: ProxyInfo | None = None
+    analysis_code = code
+
     if delegate_to is not None:
+        # EIP-7702: il "codice" e' un puntatore (0xef0100 + indirizzo), non un programma.
+        # Disassemblarlo darebbe segnali fantasma. Il pericolo sta nell'implementazione.
         if not impl_code or impl_code == "0x":
             return None  # delega verso un conto senza codice: nulla da analizzare
-        code = impl_code  # d'ora in poi si analizza l'implementazione
+        analysis_code = impl_code
+    else:
+        proxy = detect_proxy(code, storage)
+        # Proxy seguibile (EIP-1967/1822/1167): il guscio espone solo upgradeTo/admin,
+        # mentre initialize()/mint()/honeypot vivono nell'IMPLEMENTAZIONE. Si analizza
+        # quella, tenendo il proxy come metadato e come indirizzo del finding.
+        if (proxy is not None and proxy.kind in _FOLLOW_PROXY_KINDS
+                and impl_code and impl_code != "0x"):
+            analysis_code = impl_code
 
-    info = analyze_code(code)
-    proxy = detect_proxy(code, storage)
-    disasm = Disassembly.build(bytes.fromhex(code[2:]))
+    # `info` descrive l'artefatto al suo indirizzo: per un proxy e' il guscio; per una
+    # delega 7702, invece, il puntatore e' insignificante quindi si usa l'implementazione.
+    info = analyze_code(analysis_code if delegate_to is not None else code)
+    disasm = Disassembly.build(bytes.fromhex(analysis_code[2:]))
     ctx = RuleContext(disasm=disasm, proxy=proxy, eip6780=chain.cfg.eip6780)
     signals = run_rules(ctx)
 
@@ -243,25 +275,33 @@ async def analyze_block_logs(chain: EvmChain, number: int, tvl: bool = False) ->
         [("eth_getStorageAt", [d.address, slot, hex(number)])
          for d in deployments for slot in _PROXY_SLOTS]
     )
-    # EIP-7702: per i conti delegati seguiamo la freccia e scarichiamo il codice
-    # dell'implementazione puntata (un solo batch), cosi' l'analisi lavora sul codice vero.
-    targets = {
-        t: None
-        for d in deployments
-        if (t := delegation_target(code_map.get(d.address, "0x"))) is not None
-    }
-    if targets:
-        impls = await chain.code_many(list(targets), number)
-        targets = dict(zip(targets, impls))
-
     per = len(_PROXY_SLOTS)
+    # Slot proxy per ogni deployment (serve a decidere l'implementazione da seguire).
+    sts = [
+        {_PROXY_SLOTS[0]: (storage[i * per] or "0x0"),
+         _PROXY_SLOTS[1]: (storage[i * per + 1] or "0x0")}
+        for i in range(len(deployments))
+    ]
+    # Indirizzo "da seguire" per ogni deployment: delega 7702 OPPURE implementazione di
+    # un proxy. In entrambi i casi il codice vero sta altrove: lo scarichiamo in un solo
+    # batch (deduplicato), cosi' le regole lavorano sulla logica, non sul guscio.
+    follow: list[str | None] = []
+    for i, dep in enumerate(deployments):
+        own = code_map.get(dep.address, "0x")
+        tgt = delegation_target(own) or _proxy_impl_to_follow(own, sts[i])
+        follow.append(tgt)
+    to_fetch = sorted({t for t in follow if t})
+    impl_codes: dict[str, str] = {}
+    if to_fetch:
+        codes = await chain.code_many(to_fetch, number)
+        impl_codes = dict(zip(to_fetch, codes))
+
     findings: list[Finding] = []
     for i, dep in enumerate(deployments):
-        slots = storage[i * per : (i + 1) * per]
-        st = {_PROXY_SLOTS[0]: slots[0] or "0x0", _PROXY_SLOTS[1]: slots[1] or "0x0"}
+        st = sts[i]
         tvl_obj = await estimate_tvl(chain, dep.address, number) if tvl else None
         own = code_map.get(dep.address, "0x")
-        impl = targets.get(delegation_target(own)) if targets else None
+        impl = impl_codes.get(follow[i]) if follow[i] else None
         finding = analyze_deployment(
             chain, dep, own, st, block["timestamp"], tvl_obj, impl_code=impl)
         if finding:
