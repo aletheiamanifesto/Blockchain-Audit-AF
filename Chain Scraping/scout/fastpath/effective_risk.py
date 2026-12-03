@@ -42,6 +42,7 @@ _UNPROTECTED_RULES = {
     "R06_UNPROTECTED_UPGRADE",
     "R08_UNPROTECTED_SELFDESTRUCT",
     "R10_UNPROTECTED_MINT",
+    "R12_UNPROTECTED_BURN",
 }
 
 # selettori di guardie rilevabili staticamente (presenza, NON stato attivo)

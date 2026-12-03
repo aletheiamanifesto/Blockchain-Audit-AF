@@ -57,7 +57,8 @@
         "R08_UNPROTECTED_SELFDESTRUCT"
       ],
       "fired_rules": [
-        "R04_SELFDESTRUCT"
+        "R04_SELFDESTRUCT",
+        "R08_UNPROTECTED_SELFDESTRUCT"
       ],
       "tvl_usd": 3000000,
       "overlay": {
@@ -111,16 +112,58 @@
       "note": "mint(address,uint256) con SSTORE fattorizzato fuori dal range del selettore: MISS noto delle regole (limite CFG)"
     },
     {
+      "name": "pos_unprotected_burn",
+      "label": "vuln",
+      "tier": "takeover",
+      "file": "pos_unprotected_burn.hex",
+      "source": "compiled:solc0.8.33+commit.64118f21",
+      "chain": "synthetic",
+      "expect_rules": [
+        "R12_UNPROTECTED_BURN"
+      ],
+      "fired_rules": [
+        "R12_UNPROTECTED_BURN"
+      ],
+      "tvl_usd": 5000000,
+      "overlay": {
+        "single_tx": true,
+        "destination_controllable": true,
+        "moves_value": true,
+        "value_kind": "erc20"
+      },
+      "note": "burn senza access control (SSTORE inline); distruzione arbitraria / desync contabilita'"
+    },
+    {
+      "name": "pos_spot_oracle",
+      "label": "vuln",
+      "tier": "watch",
+      "file": "pos_spot_oracle.hex",
+      "source": "compiled:solc0.8.33+commit.64118f21",
+      "chain": "synthetic",
+      "expect_rules": [
+        "R13_SPOT_PRICE_ORACLE"
+      ],
+      "fired_rules": [
+        "R13_SPOT_PRICE_ORACLE"
+      ],
+      "tvl_usd": 4000000,
+      "overlay": {
+        "single_tx": true,
+        "destination_controllable": true,
+        "moves_value": true,
+        "value_kind": "erc20"
+      },
+      "note": "prezzo da getReserves() spot senza TWAP/feed; R13 e' WATCH by design"
+    },
+    {
       "name": "neg_weth",
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_weth.hex",
-      "source": "mainnet:eth:0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2@block26550046",
+      "source": "mainnet:eth:0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2@block26550243",
       "chain": "eth",
       "expect_rules": [],
-      "fired_rules": [
-        "R03_DELEGATECALL"
-      ],
+      "fired_rules": [],
       "tvl_usd": 0,
       "overlay": null,
       "note": "WETH canonico"
@@ -130,7 +173,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_dai.hex",
-      "source": "mainnet:eth:0x6B175474E89094C44Da98b954EedeAC495271d0F@block26550046",
+      "source": "mainnet:eth:0x6B175474E89094C44Da98b954EedeAC495271d0F@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [],
@@ -143,7 +186,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_uni.hex",
-      "source": "mainnet:eth:0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984@block26550046",
+      "source": "mainnet:eth:0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [],
@@ -156,13 +199,10 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_link.hex",
-      "source": "mainnet:eth:0x514910771AF9Ca656af840dff83E8264EcF986CA@block26550046",
+      "source": "mainnet:eth:0x514910771AF9Ca656af840dff83E8264EcF986CA@block26550243",
       "chain": "eth",
       "expect_rules": [],
-      "fired_rules": [
-        "R03_DELEGATECALL",
-        "R04_SELFDESTRUCT"
-      ],
+      "fired_rules": [],
       "tvl_usd": 0,
       "overlay": null,
       "note": "LINK token"
@@ -172,13 +212,10 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_wbtc.hex",
-      "source": "mainnet:eth:0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599@block26550046",
+      "source": "mainnet:eth:0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599@block26550243",
       "chain": "eth",
       "expect_rules": [],
-      "fired_rules": [
-        "R03_DELEGATECALL",
-        "R05_TX_ORIGIN"
-      ],
+      "fired_rules": [],
       "tvl_usd": 0,
       "overlay": null,
       "note": "WBTC token"
@@ -188,7 +225,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_aave.hex",
-      "source": "mainnet:eth:0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9@block26550046",
+      "source": "mainnet:eth:0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [
@@ -204,7 +241,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_steth.hex",
-      "source": "mainnet:eth:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84@block26550046",
+      "source": "mainnet:eth:0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [
@@ -219,7 +256,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_sdai.hex",
-      "source": "mainnet:eth:0x83F20F44975D03b1b09e64809B757c47f942BEeA@block26550046",
+      "source": "mainnet:eth:0x83F20F44975D03b1b09e64809B757c47f942BEeA@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [],
@@ -232,7 +269,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_sfrax.hex",
-      "source": "mainnet:eth:0xA663B02CF0a4b149d2aD41910CB81e23e1c41c32@block26550046",
+      "source": "mainnet:eth:0xA663B02CF0a4b149d2aD41910CB81e23e1c41c32@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [],
@@ -245,7 +282,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_steakusdc.hex",
-      "source": "mainnet:eth:0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB@block26550046",
+      "source": "mainnet:eth:0xBEEF01735c132Ada46AA9aA4c54623cAA92A64CB@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [
@@ -261,7 +298,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_gtusdc.hex",
-      "source": "mainnet:eth:0x8eB67A509616cd6A7c1B3c8C21D48FF57df3d458@block26550046",
+      "source": "mainnet:eth:0x8eB67A509616cd6A7c1B3c8C21D48FF57df3d458@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [
@@ -277,7 +314,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_usdc_impl.hex",
-      "source": "mainnet:eth:0x43506849D7C04F9138D1A2050bbF3A0c054402dd@block26550046",
+      "source": "mainnet:eth:0x43506849D7C04F9138D1A2050bbF3A0c054402dd@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [
@@ -293,12 +330,10 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_univ2_pair.hex",
-      "source": "mainnet:eth:0xB4e16d0168e52d35CaCD2c6185b44281Ec28C9Dc@block26550046",
+      "source": "mainnet:eth:0xB4e16d0168e52d35CaCD2c6185b44281Ec28C9Dc@block26550243",
       "chain": "eth",
       "expect_rules": [],
-      "fired_rules": [
-        "R05_TX_ORIGIN"
-      ],
+      "fired_rules": [],
       "tvl_usd": 0,
       "overlay": null,
       "note": "Uniswap V2 USDC/WETH pair"
@@ -308,7 +343,7 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_cdai.hex",
-      "source": "mainnet:eth:0x5d3a536E4D6DbD6114cc1Ead35777bAB948E3643@block26550046",
+      "source": "mainnet:eth:0x5d3a536E4D6DbD6114cc1Ead35777bAB948E3643@block26550243",
       "chain": "eth",
       "expect_rules": [],
       "fired_rules": [
@@ -323,12 +358,10 @@
       "label": "safe",
       "tier": "blue_chip",
       "file": "neg_venus_vusdc_impl.hex",
-      "source": "mainnet:bsc:0xcdfea50f7ceccb24fe804657db8e6c93b689941e@block137201515",
+      "source": "mainnet:bsc:0xcdfea50f7ceccb24fe804657db8e6c93b689941e@block137206796",
       "chain": "bsc",
       "expect_rules": [],
-      "fired_rules": [
-        "R05_TX_ORIGIN"
-      ],
+      "fired_rules": [],
       "tvl_usd": 0,
       "overlay": null,
       "note": "Venus vUSDC implementation"

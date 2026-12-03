@@ -56,6 +56,34 @@ MINT_SELECTORS = {
     0x1249C58B: "mint()",
     0x94BF804D: "mint(uint256,address)",
 }
+# funzioni che DISTRUGGONO token (burn): se non protette -> distruzione arbitraria
+# di saldi altrui o desync della contabilita' di un pool (burn-from-pool, BCE-style)
+BURN_SELECTORS = {
+    0x42966C68: "burn(uint256)",
+    0x9DC29FAC: "burn(address,uint256)",
+    0x79CC6790: "burnFrom(address,uint256)",
+    0x44DF8E70: "burn()",
+}
+
+# --- oracle: da dove il contratto ricava un prezzo ------------------------- #
+# fonte SPOT manipolabile via flash-loan (reserve di un pair / quote di un router),
+# riconosciuta quando il contratto la CHIAMA (PUSH4 come selettore di call esterna).
+_SPOT_ORACLE_CALLS = {
+    0x0902F1AC: "getReserves()",
+    0xD06CA61F: "getAmountsOut(uint256,address[])",
+    0x054D50D4: "getAmountOut(uint256,uint256,uint256)",
+}
+# mitigazioni visibili: TWAP (cumulativi/observe) o feed esterno con staleness
+_TWAP_SELECTORS = {
+    0x5909C0D5: "price0CumulativeLast()",
+    0x5A3D5493: "price1CumulativeLast()",
+    0x883BDBFD: "observe(uint32[])",
+    0x252C09D7: "observations(uint256)",
+}
+_FEED_SELECTORS = {
+    0xFEAF968C: "latestRoundData()",
+    0x50D25BCD: "latestAnswer()",
+}
 
 
 @dataclass
@@ -323,6 +351,67 @@ def r11_donation_manipulable_rate(ctx: RuleContext) -> Signal | None:
     )
 
 
+def r12_unprotected_burn(ctx: RuleContext) -> Signal | None:
+    """burn/burnFrom che scrive storage senza leggere CALLER => distruzione arbitraria
+    di token o desync della contabilita' di un pool (burn-from-pool, BCE-style).
+    Stesso limite CFG di R10: lo scope e' il range del selettore (il burn con logica
+    fattorizzata fuori dal range non viene visto)."""
+    hits = [
+        BURN_SELECTORS[sel]
+        for sel, (start, end) in ctx.disasm.functions.items()
+        if sel in BURN_SELECTORS
+        and ctx.disasm.has_op(SSTORE, start, end)
+        and not ctx.disasm.has_op(CALLER, start, end)
+    ]
+    if not hits:
+        return None
+    return Signal(
+        rule_id="R12_UNPROTECTED_BURN",
+        severity=Severity.HIGH,
+        confidence=0.55,
+        title="burn senza access control: distruzione arbitraria di token / desync della contabilita'",
+        function=hits[0],
+        evidence={"functions": hits, "note": "burn-from-pool / accounting desync: confermare su fork chi puo' chiamarlo"},
+    )
+
+
+def _calls_external(d: Disassembly, sel: int) -> bool:
+    """Il contratto CHIAMA all'esterno la funzione `sel` (selettore come PUSH4 nel codice)
+    e NON la espone a sua volta (quindi non e' lui la fonte, ma un consumer)."""
+    if sel in d.functions:
+        return False
+    data = sel.to_bytes(4, "big")
+    return any(o.op == PUSH4 and o.data == data for o in d.ops)
+
+
+def r13_spot_price_oracle(ctx: RuleContext) -> Signal | None:
+    """Il contratto deriva un prezzo da una fonte SPOT on-chain (reserve di un pair,
+    quote di un router) senza TWAP ne' feed esterno visibile => manipolabile via
+    flash-loan (prestiti sottocollateralizzati). Segnale WATCH: la presenza/efficacia
+    della mitigazione va confermata su source/fork."""
+    d = ctx.disasm
+    spot = [name for sel, name in _SPOT_ORACLE_CALLS.items() if _calls_external(d, sel)]
+    if not spot:
+        return None
+    has_twap = any(sel in d.functions or _calls_external(d, sel) for sel in _TWAP_SELECTORS)
+    has_feed = any(_calls_external(d, sel) for sel in _FEED_SELECTORS)
+    if has_twap or has_feed:
+        return None  # mitigazione visibile: non segnalo
+    return Signal(
+        rule_id="R13_SPOT_PRICE_ORACLE",
+        severity=Severity.MEDIUM,
+        confidence=0.45,
+        title="prezzo da fonte spot on-chain senza TWAP/feed: manipolabile via flash-loan",
+        evidence={
+            "category": ctx.category,
+            "spot_sources": spot,
+            "twap_detected": has_twap,
+            "feed_detected": has_feed,
+            "note": "confermare assenza di TWAP/heartbeat/deviazione su source o fork",
+        },
+    )
+
+
 RULES = (
     r01_unprotected_init,
     r03_delegatecall,
@@ -332,6 +421,8 @@ RULES = (
     r08_unprotected_selfdestruct,
     r10_unprotected_mint,
     r11_donation_manipulable_rate,
+    r12_unprotected_burn,
+    r13_spot_price_oracle,
 )
 
 
