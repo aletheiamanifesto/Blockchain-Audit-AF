@@ -153,6 +153,33 @@ def _run_tvl(args: argparse.Namespace) -> int:
     return asyncio.run(go())
 
 
+def _run_governance(args: argparse.Namespace) -> int:
+    """Topologia di governance: chi tiene la chiave admin e con quali vincoli."""
+    from scout.chains.rpc import JsonRpc
+    from scout.enrich.governance import analyze_governance
+
+    rpc_url = args.rpc or CHAINS[args.chain].rpc_url
+
+    async def go() -> int:
+        async with JsonRpc(rpc_url) as rpc:
+            t = await analyze_governance(rpc, args.address)
+        print(f"target       {t.target}")
+        print(f"upgradeable  {t.upgradeable}")
+        print(f"admin        {t.admin}  (via {t.admin_source})")
+        print(f"tipo admin   {t.admin_kind}", end="")
+        if t.admin_kind == "gnosis_safe":
+            print(f"  soglia {t.safe_threshold}-of-{t.safe_owners}", end="")
+        if t.timelock_delay_s is not None:
+            print(f"  timelock delay {t.timelock_delay_s}s", end="")
+        print()
+        print(f"RISCHIO      {t.risk.upper()}")
+        for r in t.reasons:
+            print(f"  - {r}")
+        return 0
+
+    return asyncio.run(go())
+
+
 def _run_chains(args: argparse.Namespace) -> int:
     """Matrice di copertura: fast path (scout) x deep stage (baaf famiglia motore)."""
     from scout.deep import BAAF_CHAIN_MAP, baaf_available
@@ -367,6 +394,12 @@ def main(argv: list[str] | None = None) -> int:
 
     bt = sub.add_parser("backtest", help="replay di calibrazione sul corpus reale (recall@soglia, FP/1000)")
     bt.set_defaults(func=_run_backtest)
+
+    g = sub.add_parser("governance", help="topologia di governance: chi tiene la chiave admin (EOA/multisig/timelock)")
+    g.add_argument("address", help="indirizzo del contratto/proxy da analizzare")
+    g.add_argument("--chain", default="ethereum", help="chain del registro (default: ethereum)")
+    g.add_argument("--rpc", default=None, help="URL RPC ad-hoc (scavalca --chain)")
+    g.set_defaults(func=_run_governance)
 
     args = p.parse_args(argv)
     return args.func(args)
