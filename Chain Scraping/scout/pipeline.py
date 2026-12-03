@@ -28,6 +28,7 @@ from scout.contract.schema import (
 from scout.fastpath.capability import detect_capability
 from scout.fastpath.codekind import delegation_target
 from scout.fastpath.disasm import Disassembly
+from scout.fastpath.effective_risk import populate_static
 from scout.fastpath.hashes import analyze_code
 from scout.fastpath.proxy import detect_proxy
 from scout.fastpath.rules import RuleContext, run_rules
@@ -178,6 +179,13 @@ def analyze_deployment(
         )
     )
 
+    # effective_risk: popolamento PURO (zero I/O) dai dati gia' in mano.
+    # atomicity/guards.active restano null: li completa il deep stage (fork, lazy).
+    eff = populate_static(
+        signals=signals, disasm=disasm, capability=cap, tvl=tvl,
+        block=dep.block_number, proxy=proxy,
+    )
+
     explorer = EXPLORERS.get(chain.cfg.name, "https://example.org/address/{}")
     return Finding(
         event_id=ulid(),
@@ -205,6 +213,7 @@ def analyze_deployment(
         tvl=tvl,
         score=score,
         dedup=DedupInfo(family_key=family_key(info.skeleton_hash)),
+        effective_risk=eff,
         links=Links(explorer=explorer.format(dep.address)),
     )
 

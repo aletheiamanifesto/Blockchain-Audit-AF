@@ -1,0 +1,33 @@
+{
+  "pos_unprotected_mint_token": {
+    "code": "0x6340c10f19146100295763a9059cbb1461002c576370a082311461002e576318160ddd1461003057005b55005b005b005b00",
+    "expect_rules": [
+      "R10_UNPROTECTED_MINT"
+    ],
+    "expect_moves_value": true
+  },
+  "pos_unprotected_upgrade": {
+    "code": "0x633659cfe61461000b57005b5500",
+    "expect_rules": [
+      "R06_UNPROTECTED_UPGRADE"
+    ],
+    "expect_moves_value": null
+  },
+  "pos_unprotected_selfdestruct": {
+    "code": "0x639cb8a26a1461000b57005bff00",
+    "expect_rules": [
+      "R08_UNPROTECTED_SELFDESTRUCT"
+    ],
+    "expect_moves_value": null
+  },
+  "neg_protected_mint_token": {
+    "code": "0x6340c10f19146100295763a9059cbb1461002d576370a082311461002f576318160ddd1461003157005b3355005b005b005b00",
+    "expect_rules": [],
+    "expect_moves_value": true
+  },
+  "neg_standard_erc20": {
+    "code": "0x63a9059cbb14610029576370a082311461002d576318160ddd1461002f5763095ea7b31461003157005b3355005b005b005b335500",
+    "expect_rules": [],
+    "expect_moves_value": true
+  }
+}
