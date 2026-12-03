@@ -153,6 +153,41 @@ def _run_tvl(args: argparse.Namespace) -> int:
     return asyncio.run(go())
 
 
+def _run_invariants(args: argparse.Namespace) -> int:
+    """Genera gli invarianti da verificare per un contratto (classe + capability)."""
+    from scout.chains.rpc import JsonRpc
+    from scout.fastpath.classify import classify
+    from scout.fastpath.disasm import Disassembly
+    from scout.fastpath.invariants import invariants_for
+    from scout.fastpath.rules import RuleContext, run_rules
+
+    rpc_url = args.rpc or CHAINS[args.chain].rpc_url
+
+    async def go() -> int:
+        async with JsonRpc(rpc_url) as rpc:
+            code = await rpc.call("eth_getCode", [args.address, "latest"])
+        if not code or code == "0x":
+            print("nessun codice all'indirizzo (EOA/proxy vuoto)")
+            return 1
+        d = Disassembly.build(bytes.fromhex(code[2:]))
+        klass = classify(set(d.functions.keys()))
+        cat = klass.primary if klass.primary != "unknown" else None
+        fired = {s.rule_id for s in run_rules(RuleContext(disasm=d, category=cat, category_tags=klass.tags))}
+        invs = invariants_for(klass)
+        print(f"target     {args.address}")
+        print(f"classe     {klass.primary}  tags={klass.tags}  cap={klass.capabilities}")
+        print(f"regole     {sorted(fired) or '-'}")
+        print(f"invarianti ({len(invs)}):")
+        for i in invs:
+            confd = [r for r in i.confirms if r in fired]
+            mark = "  <== DA VERIFICARE SUBITO (regola scattata: %s)" % ",".join(confd) if confd else ""
+            print(f"  [{i.violated_severity:8}] {i.id}: {i.expression}{mark}")
+            print(f"             harness: {i.harness}")
+        return 0
+
+    return asyncio.run(go())
+
+
 def _run_governance(args: argparse.Namespace) -> int:
     """Topologia di governance: chi tiene la chiave admin e con quali vincoli."""
     from scout.chains.rpc import JsonRpc
@@ -400,6 +435,12 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--chain", default="ethereum", help="chain del registro (default: ethereum)")
     g.add_argument("--rpc", default=None, help="URL RPC ad-hoc (scavalca --chain)")
     g.set_defaults(func=_run_governance)
+
+    iv = sub.add_parser("invariants", help="genera gli invarianti da verificare (per classe + capability)")
+    iv.add_argument("address", help="indirizzo del contratto da classificare")
+    iv.add_argument("--chain", default="ethereum", help="chain del registro (default: ethereum)")
+    iv.add_argument("--rpc", default=None, help="URL RPC ad-hoc (scavalca --chain)")
+    iv.set_defaults(func=_run_invariants)
 
     args = p.parse_args(argv)
     return args.func(args)

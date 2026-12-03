@@ -68,15 +68,18 @@ Non è stato toccato il core delle regole.
 ## Roadmap — Fase 2 (detector mirati)
 
 Prerequisito trasversale: **source ingestion** (Blockscout/Etherscan/Sourcify) +
-storage-layout/ruoli. I detector 2a–2b/2e sono molto più affidabili col source.
+storage-layout/ruoli. Resta il moltiplicatore di recall (sblocca il caso cToken di
+R11, il burn fattorizzato di R12 e la conferma delle mitigazioni).
 
 | # | detector | classe bersaglio | stato |
 |---|----------|------------------|-------|
 | 2c | Donation & supply-cap (inflation) | ERC4626 / lending (Venus-style) | **fatto** (R11, bytecode; cToken cross-fn → source) |
-| 2b | Burn/transfer accounting | AMM pair / token deflazionistico (BCE-style) | da fare |
+| 2b | Burn/transfer accounting | AMM pair / token deflazionistico (BCE-style) | **fatto** (R12, bytecode; stesso limite CFG di R10) |
+| oracle | Prezzo spot manipolabile (flash-loan) | consumer di prezzo (lending/vault) | **fatto** (R13 WATCH: getReserves/getAmountsOut senza TWAP/feed) |
+| gov | Governance-topology (admin key = TVL) | tutte (proxy/ownable) | **fatto** (`scout/enrich/governance.py` + `scout governance`) |
+| 2e | Invariant generator (template per classe) | vault/AMM/lending/stable/erc20 | **fatto** (`scout/fastpath/invariants.py` + `scout invariants`; ponte regola→invariante→PoC) |
 | 2a | Reentrancy/callback double-mint | vault con callback (SolV-style) | da fare |
-| 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | parziale (R06/R10/R08) |
-| 2e | Invariant generator (template per classe) | vault/AMM/lending/stable | da fare |
+| 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | **fatto in gran parte** (R06/R10/R12/R08 + governance-topology) |
 
 ### Motore dinamico (onesto)
 Non sintesi generale di exploit: **harness templati per pattern**, istanziati sul
