@@ -71,6 +71,30 @@ def test_assess_unknown_admin():
     assert r == "unknown"
 
 
+def test_assess_proxyadmin_owned_by_safe_delegates():
+    # ProxyAdmin (contract) il cui owner e' un Safe 2-of-2 upgradeable senza timelock
+    r, why = assess(upgradeable=True, admin="0xPA", admin_kind="contract",
+                    safe_threshold=2, safe_owners=2, timelock_delay_s=None,
+                    admin_owner_kind="gnosis_safe")
+    assert r == "high"  # upgrade senza timelock, come un Safe diretto
+    assert any("ProxyAdmin" in x for x in why) and any("2-of-2" in x for x in why)
+
+
+def test_assess_proxyadmin_owned_by_timelock_is_low():
+    r, why = assess(upgradeable=True, admin="0xPA", admin_kind="contract",
+                    safe_threshold=None, safe_owners=None, timelock_delay_s=172800,
+                    admin_owner_kind="timelock")
+    assert r == "low" and any("ProxyAdmin" in x for x in why)
+
+
+def test_assess_contract_without_known_owner_stays_medium():
+    # nessun owner risolto -> resta il vecchio comportamento "contratto non riconosciuto"
+    r, _ = assess(upgradeable=True, admin="0xPA", admin_kind="contract",
+                  safe_threshold=None, safe_owners=None, timelock_delay_s=None,
+                  admin_owner_kind="unknown")
+    assert r == "medium"
+
+
 # --- probing con RPC finto ------------------------------------------------- #
 
 class FakeRpc:
@@ -132,3 +156,45 @@ def test_probe_timelock_admin():
     topo = asyncio.run(analyze_governance(rpc, target, upgradeable=True))
     assert topo.admin_kind == "timelock" and topo.timelock_delay_s == 172800
     assert topo.risk == "low"
+
+
+def test_probe_proxyadmin_owned_by_safe_one_hop():
+    # caso Optimism L1StandardBridge: admin = ProxyAdmin (contratto, non Safe/timelock),
+    # il cui owner() e' un Gnosis Safe 2-of-2. Il +1 hop deve risalire e valutare il Safe.
+    target = "0x7777777777777777777777777777777777777777"
+    proxyadmin = "0x8888888888888888888888888888888888888888"
+    safe = "0x9999999999999999999999999999999999999999"
+    owners_ret = "0x" + _word_uint(0x20)[2:] + _word_uint(2)[2:] + "0" * 64 * 2
+    rpc = FakeRpc(
+        storage={_IMPL_SLOT: _word_addr("0xabababababababababababababababababababab"),
+                 _ADMIN_SLOT: _word_addr(proxyadmin)},
+        code={proxyadmin: "0x6000", safe: "0x6000"},
+        calls={
+            # il ProxyAdmin non e' ne' Safe ne' timelock: getThreshold/getMinDelay/delay revert;
+            # ha pero' owner() = Safe
+            (proxyadmin, _OWNER): _word_addr(safe),
+            (safe, _GET_THRESHOLD): _word_uint(2),
+            (safe, _GET_OWNERS): owners_ret,
+        },
+    )
+    topo = asyncio.run(analyze_governance(rpc, target))
+    assert topo.admin == proxyadmin and topo.admin_kind == "contract"
+    assert topo.admin_owner == safe and topo.admin_owner_kind == "gnosis_safe"
+    assert topo.safe_threshold == 2 and topo.safe_owners == 2
+    assert topo.upgradeable is True
+    assert topo.risk == "high"  # Safe senza timelock su proxy upgradeable
+    assert any("ProxyAdmin" in x for x in topo.reasons)
+
+
+def test_probe_plain_contract_admin_no_owner_stays_medium():
+    # admin e' un contratto senza owner(): niente hop, resta "contract"/medium
+    target = "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    custom = "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+    rpc = FakeRpc(
+        storage={_IMPL_SLOT: _word_addr("0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"),
+                 _ADMIN_SLOT: _word_addr(custom)},
+        code={custom: "0x6000"},  # owner()/threshold/delay tutti revert
+    )
+    topo = asyncio.run(analyze_governance(rpc, target))
+    assert topo.admin_kind == "contract" and topo.admin_owner is None
+    assert topo.risk == "medium"

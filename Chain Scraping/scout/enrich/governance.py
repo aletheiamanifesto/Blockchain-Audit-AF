@@ -50,6 +50,9 @@ class GovernanceTopology:
     safe_threshold: int | None = None
     safe_owners: int | None = None
     timelock_delay_s: int | None = None
+    # +1 hop: se l'admin e' un ProxyAdmin (contratto con owner()), chi lo possiede
+    admin_owner: str | None = None
+    admin_owner_kind: str = "unknown"     # eoa | gnosis_safe | timelock | contract | unknown
     upgradeable: bool | None = None
     risk: str = "unknown"                 # critical|high|medium|low|unknown
     reasons: list[str] = field(default_factory=list)
@@ -59,6 +62,7 @@ class GovernanceTopology:
             "target": self.target, "admin": self.admin, "admin_source": self.admin_source,
             "admin_kind": self.admin_kind, "safe_threshold": self.safe_threshold,
             "safe_owners": self.safe_owners, "timelock_delay_s": self.timelock_delay_s,
+            "admin_owner": self.admin_owner, "admin_owner_kind": self.admin_owner_kind,
             "upgradeable": self.upgradeable, "risk": self.risk, "reasons": self.reasons,
         }
 
@@ -87,11 +91,27 @@ def assess(
     safe_threshold: int | None,
     safe_owners: int | None,
     timelock_delay_s: int | None,
+    admin_owner_kind: str = "unknown",
 ) -> tuple[str, list[str]]:
-    """Valutazione PURA del rischio di governance. Nessun I/O."""
+    """Valutazione PURA del rischio di governance. Nessun I/O.
+
+    Quando l'admin e' un ProxyAdmin (contratto non-Safe/non-timelock) ma ne conosciamo
+    il proprietario effettivo (`admin_owner_kind`), si valuta quel detentore: il
+    ProxyAdmin e' un pass-through, chi conta e' chi lo possiede. safe_threshold/
+    safe_owners/timelock_delay_s in quel caso descrivono il PROPRIETARIO.
+    """
     reasons: list[str] = []
     if admin is None:
         return "unknown", ["admin/owner non risolto (nessuno slot EIP-1967 ne' owner()/admin())"]
+
+    # +1 hop: ProxyAdmin il cui proprietario e' un detentore riconosciuto -> valuta quello
+    if admin_kind == "contract" and admin_owner_kind in ("eoa", "gnosis_safe", "timelock"):
+        risk, inner = assess(
+            upgradeable=upgradeable, admin=admin, admin_kind=admin_owner_kind,
+            safe_threshold=safe_threshold, safe_owners=safe_owners,
+            timelock_delay_s=timelock_delay_s,
+        )
+        return risk, [f"admin = ProxyAdmin -> proprietario: {admin_owner_kind}", *inner]
 
     if admin_kind == "eoa":
         if upgradeable:
@@ -196,9 +216,19 @@ async def analyze_governance(
         topo.admin_kind, topo.safe_threshold, topo.safe_owners, topo.timelock_delay_s = \
             await _classify_admin(rpc, admin)
 
+    # +1 hop: ProxyAdmin (contratto non riconosciuto) -> chi lo possiede?
+    if topo.admin_kind == "contract" and admin:
+        owner = _addr_from_word(await _try_call(rpc, admin, _OWNER))
+        if owner:
+            topo.admin_owner = owner
+            kind, thr, n, delay = await _classify_admin(rpc, owner)
+            topo.admin_owner_kind = kind
+            # il ProxyAdmin non ha soglia/delay propri: portiamo su quelli del proprietario
+            topo.safe_threshold, topo.safe_owners, topo.timelock_delay_s = thr, n, delay
+
     topo.risk, topo.reasons = assess(
         upgradeable=topo.upgradeable, admin=topo.admin, admin_kind=topo.admin_kind,
         safe_threshold=topo.safe_threshold, safe_owners=topo.safe_owners,
-        timelock_delay_s=topo.timelock_delay_s,
+        timelock_delay_s=topo.timelock_delay_s, admin_owner_kind=topo.admin_owner_kind,
     )
     return topo
