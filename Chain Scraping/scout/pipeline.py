@@ -187,7 +187,12 @@ def analyze_deployment(
     # delega 7702, invece, il puntatore e' insignificante quindi si usa l'implementazione.
     info = analyze_code(analysis_code if delegate_to is not None else code)
     disasm = Disassembly.build(bytes.fromhex(analysis_code[2:]))
-    ctx = RuleContext(disasm=disasm, proxy=proxy, eip6780=chain.cfg.eip6780)
+    klass = classify(set(disasm.functions.keys()))  # classe del contratto (routing + regole mirate)
+    ctx = RuleContext(
+        disasm=disasm, proxy=proxy, eip6780=chain.cfg.eip6780,
+        category=klass.primary if klass.primary != "unknown" else None,
+        category_tags=klass.tags,
+    )
     signals = run_rules(ctx)
 
     # nessun segnale => nessun finding (il contratto resta contato tra i "nuovi",
@@ -200,7 +205,6 @@ def analyze_deployment(
 
     tvl = tvl or Tvl(usd_estimate=0.0, confidence="none", method="none")
     cap = detect_capability(disasm)   # potenziale d'impatto dal codice (indip. dai fondi)
-    klass = classify(set(disasm.functions.keys()))  # classe del contratto per il routing
     age = max(0.0, time.time() - int(timestamp_hex, 16))
     score: Score = score_finding(
         ScoreInput(

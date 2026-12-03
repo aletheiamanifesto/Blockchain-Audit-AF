@@ -43,3 +43,12 @@ def test_capabilities_detected():
     # ERC20 mintabile, ownable e upgradeable (UUPS)
     c = classify(ERC20 | {0x40C10F19, 0x8DA5CB5B, 0x4F1EF286, 0x52D1902D})
     assert set(c.capabilities) >= {"mintable", "ownable", "upgradeable"}
+
+
+def test_single_strong_collision_does_not_hijack_class():
+    # MetaMorpho espone skim(address)=0xBC25CF77 (marker "strong" di amm_pair) ma e' un
+    # vault completo: un singolo strong che collide per firma non deve vincere su una
+    # classe con coverage piena. Regressione: steakUSDC/gtUSDC venivano letti come amm_pair.
+    c = classify(VAULT | ERC20 | {0xBC25CF77})
+    assert c.primary == "erc4626_vault"
+    assert "amm_pair" not in c.tags

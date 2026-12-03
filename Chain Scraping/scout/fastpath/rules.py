@@ -11,10 +11,23 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from scout.contract.schema import ProxyInfo, Severity, Signal
-from scout.fastpath.disasm import Disassembly
+from scout.fastpath.disasm import PUSH1, PUSH4, PUSH32, Disassembly
 
 CALLER, ORIGIN, SSTORE, SLOAD = 0x33, 0x32, 0x55, 0x54
 DELEGATECALL, SELFDESTRUCT, CALLDATALOAD = 0xF4, 0xFF, 0x35
+ADDRESS, SELFBALANCE = 0x30, 0x47
+JUMP, JUMPI = 0x56, 0x57
+
+# balanceOf(address): se chiamata con ADDRESS (self), il contratto legge il PROPRIO saldo
+_BALANCEOF = b"\x70\xa0\x82\x31"
+# funzioni che espongono/derivano un tasso di cambio o prezzo delle share
+RATE_FN_SELECTORS = {
+    0xC6E6F592: "convertToShares(uint256)",
+    0x07A2D13A: "convertToAssets(uint256)",
+    0x01E1D114: "totalAssets()",
+    0x182DF0F5: "exchangeRateStored()",
+    0xBD6D894D: "exchangeRateCurrent()",
+}
 
 # selector noti
 INITIALIZERS = {
@@ -51,6 +64,8 @@ class RuleContext:
     proxy: ProxyInfo | None = None
     eip6780: bool = True
     verified: bool = False
+    category: str | None = None
+    category_tags: list[str] = field(default_factory=list)
     extra: dict = field(default_factory=dict)
 
 
@@ -202,6 +217,112 @@ def r10_unprotected_mint(ctx: RuleContext) -> Signal | None:
     )
 
 
+def _block_end(d: Disassembly, start: int) -> int:
+    """Fine del basic-block che parte da `start`: il prossimo JUMPDEST, o fine codice."""
+    return min((j for j in d.jumpdests if j > start), default=len(d.code))
+
+
+def _reachable_ranges(
+    d: Disassembly, start: int, end: int, *, depth: int = 3, max_blocks: int = 96
+) -> list[tuple[int, int]]:
+    """Mini call-graph: il corpo [start,end) piu' i blocchi raggiunti da salti interni
+    (`PUSH <jumpdest>; JUMP/JUMPI`) entro `depth` hop. Serve a seguire le chiamate a
+    funzioni interne (es. il getCash() di un cToken) senza scansionare tutto il bytecode:
+    la chiusura e' limitata da `depth` e `max_blocks`, cosi' un vault che NON raggiunge il
+    proprio saldo dal rate path (es. sDAI) non viene mai esteso fino a quel punto.
+    """
+    ranges = [(start, end)]
+    seen: set[int] = set()
+    frontier = [(start, end, depth)]
+    while frontier and len(seen) < max_blocks:
+        s, e, dep = frontier.pop()
+        if dep <= 0:
+            continue
+        ops = [o for o in d.ops if s <= o.offset < e]
+        for i in range(len(ops) - 1):
+            o = ops[i]
+            if PUSH1 <= o.op <= PUSH32 and o.data and ops[i + 1].op in (JUMP, JUMPI):
+                tgt = int.from_bytes(o.data, "big")
+                if tgt in d.jumpdests and tgt not in seen:
+                    seen.add(tgt)
+                    be = _block_end(d, tgt)
+                    ranges.append((tgt, be))
+                    frontier.append((tgt, be, dep - 1))
+    return ranges
+
+
+def _reads_own_balance_in(d: Disassembly, start: int, end: int) -> str | None:
+    """A partire dal corpo [start,end) (seguendo i salti interni): il codice legge il
+    PROPRIO saldo? SELFBALANCE, oppure balanceOf(...) con ADDRESS (self)."""
+    for s, e in _reachable_ranges(d, start, end):
+        if d.has_op(SELFBALANCE, s, e):
+            return "selfbalance"
+        has_address = d.has_op(ADDRESS, s, e)
+        calls_balanceof = any(
+            o.op == PUSH4 and o.data == _BALANCEOF and s <= o.offset < e for o in d.ops
+        )
+        if has_address and calls_balanceof:
+            return "balanceOf(address(this))"
+    return None
+
+
+def _is_vault_like(ctx: RuleContext) -> bool:
+    cats = {ctx.category, *(ctx.category_tags or [])}
+    if {"erc4626_vault", "lending_ctoken"} & cats:
+        return True
+    # fallback indipendente dalla classificazione: espone una funzione di tasso/conversione
+    return any(sel in RATE_FN_SELECTORS for sel in ctx.disasm.functions)
+
+
+def r11_donation_manipulable_rate(ctx: RuleContext) -> Signal | None:
+    """Vault che derivano il prezzo delle share dal SALDO on-chain
+    (balanceOf(address(this)) / SELFBALANCE) sono *inflation-prone*: una donation diretta
+    gonfia il tasso di cambio (first-depositor / ERC4626 inflation attack).
+
+    SEGNALE DI ROUTING, non verdetto. La lettura del saldo deve essere raggiungibile dal
+    CORPO di una funzione di tasso/conversione (reachability sui salti interni), cosi':
+      - scatta su chi deriva il rate dal proprio saldo (es. totalAssets() = balanceOf(self));
+      - NON scatta su chi lo deriva da fonte esterna (es. sDAI/sFRAX dal pot DSR) -> niente FP.
+    La MITIGAZIONE (virtual-offset/decimalsOffset OZ v5, dead-shares) e' aritmetica e quasi
+    invisibile nel bytecode: percio' confidenza media e gate effective_risk che resta
+    eligible=False finche' lo stage deep (source/fork) non conferma assenza di mitigazione.
+
+    LIMITE NOTO: la derivazione cross-function dei cToken (Compound/Venus: il saldo e' letto
+    in getCashPrior(), raggiunto via jump-table calcolata) non e' ricostruibile col
+    jump-following statico -> demandata allo stage source/CFG (vedi ROADMAP). Si evita cosi'
+    anche il rumore di flaggare in blocco ogni fork di Compound.
+    """
+    if not _is_vault_like(ctx):
+        return None
+    via = None
+    hit_fn = None
+    rate_fns: list[str] = []
+    for sel, name in RATE_FN_SELECTORS.items():
+        body = ctx.disasm.functions.get(sel)
+        if body is None:
+            continue
+        rate_fns.append(name)
+        found = _reads_own_balance_in(ctx.disasm, body[0], body[1])
+        if found and via is None:
+            via, hit_fn = found, name
+    if via is None:
+        return None
+    return Signal(
+        rule_id="R11_DONATION_MANIPULABLE_RATE",
+        severity=Severity.MEDIUM,
+        confidence=0.50,
+        title="prezzo delle share derivato dal saldo on-chain (pattern inflation-prone): verificare virtual-offset/dead-shares",
+        function=hit_fn,
+        evidence={
+            "category": ctx.category,
+            "self_balance_via": via,
+            "rate_function": hit_fn,
+            "rate_functions": rate_fns,
+            "note": "confermare assenza di virtual-offset/dead-shares su source o fork",
+        },
+    )
+
+
 RULES = (
     r01_unprotected_init,
     r03_delegatecall,
@@ -210,6 +331,7 @@ RULES = (
     r06_unprotected_upgrade,
     r08_unprotected_selfdestruct,
     r10_unprotected_mint,
+    r11_donation_manipulable_rate,
 )
 
 

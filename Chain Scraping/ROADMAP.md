@@ -22,17 +22,34 @@ pattern a rischio, **non esegue attacchi**. Ogni PoC va eseguito solo su fork/lo
 
 ### Regole access-control (fast path)
 R01 init non protetto · R03 delegatecall · R04 selfdestruct · R05 tx.origin ·
-R06 upgrade non protetto · R08 selfdestruct non protetto · R10 mint non protetto.
+R06 upgrade non protetto · R08 selfdestruct non protetto · R10 mint non protetto ·
+**R11 rate manipolabile via donation (inflation)**.
 Seguono proxy→implementazione (EIP-1967/1822/1167) e delega EIP-7702.
+
+### Detector 2c — Donation/inflation (R11) — fatto (bytecode-only)
+- Scatta quando il **prezzo delle share è derivato dal saldo on-chain**
+  (`balanceOf(address(this))`/`SELFBALANCE`) **raggiungibile dal corpo** di una
+  funzione di tasso/conversione — reachability bounded sui salti interni.
+- Verificato live: **scatta** su MetaMorpho steakUSDC/gtUSDC (`totalAssets()` legge
+  il saldo); **muto** su sDAI/sFRAX (tasso dal pot DSR, fonte esterna → niente FP).
+- È un **segnale di routing** MEDIUM/0.50, non un verdetto: la mitigazione
+  (virtual-offset/dead-shares OZ v5) è quasi invisibile nel bytecode → `effective_risk`
+  resta `eligible=False` finché lo stage deep (source/fork) non la esclude.
+- **Limite noto**: la derivazione *cross-function* dei cToken (Compound/Venus: saldo
+  letto in `getCashPrior()` via jump-table calcolata) non è ricostruibile col
+  jump-following statico → demandata a source/CFG. Si evita così anche il rumore di
+  flaggare in blocco ogni fork di Compound.
+- Fix collaterale: collisione di firma `skim(address)` (marker strong di `amm_pair`)
+  non dirotta più la classe di un vault con coverage piena.
 
 ## Roadmap — Fase 2 (detector mirati)
 
 Prerequisito trasversale: **source ingestion** (Blockscout/Etherscan/Sourcify) +
-storage-layout/ruoli. I detector 2a–2c/2e sono molto più affidabili col source.
+storage-layout/ruoli. I detector 2a–2b/2e sono molto più affidabili col source.
 
 | # | detector | classe bersaglio | stato |
 |---|----------|------------------|-------|
-| 2c | Donation & supply-cap (inflation) | ERC4626 / lending (Venus-style) | da fare |
+| 2c | Donation & supply-cap (inflation) | ERC4626 / lending (Venus-style) | **fatto** (R11, bytecode; cToken cross-fn → source) |
 | 2b | Burn/transfer accounting | AMM pair / token deflazionistico (BCE-style) | da fare |
 | 2a | Reentrancy/callback double-mint | vault con callback (SolV-style) | da fare |
 | 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | parziale (R06/R10/R08) |
