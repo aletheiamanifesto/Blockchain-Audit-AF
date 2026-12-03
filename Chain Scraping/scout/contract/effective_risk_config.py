@@ -14,12 +14,16 @@ CONFIG_VERSION = "effective_risk.2026.12.1"
 # prior per "classe" del finding (dalla regola primaria). Valore di base della
 # percorribilita' prima di pesare raggiungibilita'/valore/atomicita'. Default
 # conservativo per le regole non elencate.
+# Prior = soffitto della classe quando tutto il resto allinea (pesi 1, nessuna
+# penalita', size pieno). Un takeover confermato, pubblico, atomico e su un
+# contratto finanziato E' critico: i soffitti delle classi di presa di controllo
+# stanno percio' nell'alto 90. Tarati sul replay (vedi test_effective_risk_replay).
 CLASS_PRIOR: dict[str, float] = {
-    "R01_UNPROTECTED_INIT": 85.0,
-    "R06_UNPROTECTED_UPGRADE": 90.0,
-    "R10_UNPROTECTED_MINT": 80.0,
-    "R07_HONEYPOT_TOKEN": 70.0,
-    "R08_UNPROTECTED_SELFDESTRUCT": 65.0,
+    "R01_UNPROTECTED_INIT": 92.0,
+    "R06_UNPROTECTED_UPGRADE": 95.0,
+    "R10_UNPROTECTED_MINT": 90.0,
+    "R07_HONEYPOT_TOKEN": 75.0,
+    "R08_UNPROTECTED_SELFDESTRUCT": 70.0,
     "R03_DELEGATECALL": 45.0,
     "R04_SELFDESTRUCT": 30.0,
     "R05_TX_ORIGIN": 35.0,
@@ -69,8 +73,9 @@ GUARD_WEIGHT: dict[str, float] = {
 BLOCKING: frozenset[str] = frozenset({"pause", "timelock", "owner_veto", "circuit_breaker"})
 
 # penalita' di competizione (front-running): se il trigger e' pubblico e
-# l'ordinamento conta, la finestra reale e' stretta.
-COMPETITION_PENALTY = 0.60
+# l'ordinamento conta, la finestra reale e' stretta. Riduce la CATTURA attesa,
+# non la gravita' della vulnerabilita': percio' e' mite (taglio ~10%), non dimezza.
+COMPETITION_PENALTY = 0.90
 
 # riferimento TVL per il size_factor logaritmico (USD).
 REF_TVL = 10_000_000.0
