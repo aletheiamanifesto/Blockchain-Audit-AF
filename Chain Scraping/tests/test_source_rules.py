@@ -35,10 +35,15 @@ contract CErc20 {
 }
 """
 
-VULN_BURN = "contract T { uint public totalSupply; function burn(uint a) external { totalSupply -= a; } }"
-GUARDED_BURN_MOD = "contract T { uint public totalSupply; function burn(uint a) external onlyOwner { totalSupply -= a; } }"
-GUARDED_BURN_BODY = ("contract T { uint public totalSupply; address owner;"
-                     " function burn(uint a) external { require(msg.sender == owner); totalSupply -= a; } }")
+# burn PERICOLOSO: brucia i token di un account ARBITRARIO senza guardia
+VULN_BURN = ("contract T { uint public totalSupply; mapping(address=>uint) _balances;"
+             " function burn(address from, uint a) external { _balances[from] -= a; totalSupply -= a; } }")
+GUARDED_BURN_MOD = ("contract T { function burn(address from, uint a) external onlyOwner { _burn(from, a); } }")
+# OZ ERC20Burnable: brucia i PROPRI token -> sicuro (era il falso positivo su RubicToken)
+SAFE_OWN_BURN = "contract T { function burn(uint256 a) public virtual { _burn(_msgSender(), a); } }"
+# burnFrom con allowance -> protetto
+BURNFROM_ALLOWANCE = ("contract T { function burnFrom(address account, uint a) public {"
+                      " _spendAllowance(account, _msgSender(), a); _burn(account, a); } }")
 VULN_MINT = "contract T { function mint(address to, uint a) external { _mint(to, a); } }"
 GUARDED_MINT = "contract T { function mint(address to, uint a) external onlyMinter { _mint(to, a); } }"
 
@@ -86,7 +91,7 @@ def test_s_r11_silent_when_balance_read_is_commented():
 
 # --- S-R10 / S-R12 mint/burn non protetti ---------------------------------- #
 
-def test_s_r12_fires_on_unprotected_burn():
+def test_s_r12_fires_on_arbitrary_account_burn():
     sigs = analyze_source(_bundle(VULN_BURN))
     assert any(s.rule_id == "R12_UNPROTECTED_BURN" for s in sigs)
 
@@ -95,8 +100,14 @@ def test_s_r12_silent_with_modifier_guard():
     assert analyze_source(_bundle(GUARDED_BURN_MOD)) == []
 
 
-def test_s_r12_silent_with_msg_sender_check():
-    assert analyze_source(_bundle(GUARDED_BURN_BODY)) == []
+def test_s_r12_silent_on_self_burn_erc20burnable():
+    # OZ ERC20Burnable.burn(amount) brucia i propri token -> NON e' unprotected burn
+    # (regressione: RubicToken veniva flaggato per l'uso di _msgSender())
+    assert analyze_source(_bundle(SAFE_OWN_BURN)) == []
+
+
+def test_s_r12_silent_on_burnfrom_with_allowance():
+    assert analyze_source(_bundle(BURNFROM_ALLOWANCE)) == []
 
 
 def test_s_r10_fires_on_unprotected_mint():

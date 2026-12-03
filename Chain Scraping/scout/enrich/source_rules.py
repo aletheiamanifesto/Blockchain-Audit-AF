@@ -25,10 +25,17 @@ from scout.ingest.source import SourceBundle
 _GUARD_MODIFIERS = re.compile(
     r"\b(only[A-Z]\w*|onlyRole|onlyOwner|onlyAdmin|onlyMinter|onlyGovernance|requiresAuth|auth)\b"
 )
+# guardia nel CORPO: un controllo di AUTORIZZAZIONE (non il semplice uso di msg.sender come
+# destinatario, es. _mint(msg.sender,...), che NON protegge nulla).
 _GUARD_BODY = re.compile(
-    r"(msg\.sender|_checkRole|hasRole|_checkOwner|_onlyOwner|require\s*\(\s*owner|"
-    r"AccessControl|_authorize|whenNotPaused\s*\()"
+    r"(_checkRole|hasRole|_checkOwner|_onlyOwner|AccessControl|_authorize|"
+    r"require\s*\([^;]*\b(?:msg\.sender|_msgSender\s*\(\s*\)|owner)\b|"
+    r"_spendAllowance|allowance\s*\()"
 )
+# riferimento al chiamante (OZ _msgSender() o msg.sender)
+_CALLER_REF = re.compile(r"(_msgSender\s*\(\s*\)|msg\.sender)")
+# parametro di tipo address nell'header
+_ADDR_PARAM = re.compile(r"\baddress\b(?:\s+(?:payable|calldata|memory))?\s+([A-Za-z_]\w*)")
 _SUPPLY_WRITE = re.compile(
     r"(totalSupply\s*[-+]?=|_mint\s*\(|_burn\s*\(|_update\s*\(|"
     r"balances?\s*\[[^\]]+\]\s*[-+]?=|_balances\s*\[[^\]]+\]\s*[-+]?=)"
@@ -118,15 +125,38 @@ def s_r11_ctoken_donation(bundle: SourceBundle) -> SourceSignal | None:
     return None
 
 
+def _burns_only_caller(header: str, body: str) -> bool:
+    """True se il burn colpisce i token DEL CHIAMANTE (sicuro: OZ ERC20Burnable.burn).
+
+    Caso tipico: nessun parametro `address` di destinazione, oppure `_burn(_msgSender(),..)`.
+    `burnFrom(address,uint)` ha un address target -> NON e' "solo il chiamante".
+    """
+    addr_params = set(_ADDR_PARAM.findall(header))
+    if not addr_params:
+        return True  # nessun bersaglio arbitrario: brucia i propri token
+    # c'e' un address param: e' usato come bersaglio del burn?  se il burn e' su _msgSender()/
+    # msg.sender esplicitamente, e' comunque il chiamante
+    m = re.search(r"_burn\s*\(\s*([^,]+),", body)
+    if m and _CALLER_REF.search(m.group(1)):
+        return True
+    return False
+
+
 def _supply_change_signals(bundle: SourceBundle) -> list[SourceSignal]:
-    """mint/burn esternamente richiamabili che cambiano la supply SENZA guardia."""
+    """mint/burn esternamente richiamabili che cambiano la supply SENZA guardia.
+
+    Asimmetria onesta:
+      - MINT non protetto e' pericoloso SEMPRE (token gratis a chiunque, anche a se stessi).
+      - BURN non protetto e' pericoloso solo se colpisce un account ARBITRARIO
+        (`burn(address,uint)`); bruciare i PROPRI token (OZ `ERC20Burnable.burn`) e' sicuro.
+    """
     sol = strip_comments(bundle.source_text)
     out: list[SourceSignal] = []
     seen: set[str] = set()
     for f in functions(sol):
         low = f.name.lower()
-        is_mint = low == "mint" or low.startswith("mint")
-        is_burn = low == "burn" or low.startswith("burn")
+        is_mint = low.startswith("mint")
+        is_burn = low.startswith("burn")
         if not (is_mint or is_burn):
             continue
         if not _is_externally_callable(f.header):
@@ -134,16 +164,19 @@ def _supply_change_signals(bundle: SourceBundle) -> list[SourceSignal]:
         if not _SUPPLY_WRITE.search(f.body):
             continue
         if _is_guarded(f.header, f.body):
-            continue  # protetta -> niente finding (conservativo)
+            continue  # protetta (modificatore o require di autorizzazione / allowance)
+        if is_burn and _burns_only_caller(f.header, f.body):
+            continue  # brucia i propri token -> sicuro
         rule = "R10_UNPROTECTED_MINT" if is_mint else "R12_UNPROTECTED_BURN"
         if rule in seen:
             continue
         seen.add(rule)
+        what = "mint" if is_mint else "burn di un account arbitrario"
         out.append(SourceSignal(
             rule_id=rule, severity="high", confidence=0.6,
-            title=f"{'mint' if is_mint else 'burn'} non protetto (cambia la supply, nessuna guardia)",
+            title=f"{what} non protetto (cambia la supply, nessuna guardia)",
             evidence={"function": f.name,
-                      "note": "nessun modificatore only*/ruolo/owner ne' check msg.sender nel corpo"},
+                      "note": "nessun modificatore only*/ruolo ne' require di autorizzazione/allowance"},
         ))
     return out
 
