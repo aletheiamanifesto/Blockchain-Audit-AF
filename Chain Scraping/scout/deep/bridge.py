@@ -255,8 +255,32 @@ def run_deep(finding: Finding, cfg: DeepConfig | None = None) -> Finding:
        f"({len(deep.tool_findings)} tool_findings, confermato={confirmed}, {dt:.0f} ms)")
 
     score = _rescored(finding.score, confirmed) if cfg.promote_on_confirm else finding.score
+
+    # ponte fork -> effective_risk: i campi che solo il fork stabilisce
+    # (atomicita', destinazione controllabile, movimento di valore) vengono scritti
+    # con evidenza fork_sim quando il PoC e' CONFERMATO; poi si ri-valuta il gate.
+    eff_update: dict = {}
+    if finding.effective_risk is not None:
+        from scout.fastpath.effective_risk import confirm_from_fork
+
+        _rank = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+        primary = max(finding.signals, key=lambda s: _rank.get(s.severity.value, 0),
+                      default=None)
+        if primary is not None:
+            eff = confirm_from_fork(
+                finding.effective_risk.model_copy(deep=True),
+                confirmed=confirmed,
+                primary_rule=primary.rule_id,
+                tvl_usd=finding.tvl.usd_estimate,
+            )
+            eff_update["effective_risk"] = eff
+            if confirmed:
+                ev(f"[deep] effective_risk: eleggibile={eff.eligible} "
+                   f"value={eff.value} bucket={eff.bucket.value}")
+
     return finding.model_copy(
-        update={"deep": deep, "stage": Stage.DEEP, "revision": finding.revision + 1, "score": score}
+        update={"deep": deep, "stage": Stage.DEEP, "revision": finding.revision + 1,
+                "score": score, **eff_update}
     )
 
 

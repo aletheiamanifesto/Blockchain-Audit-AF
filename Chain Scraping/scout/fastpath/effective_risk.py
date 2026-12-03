@@ -325,3 +325,35 @@ def evaluate(
     er.eligible, er.blocking_reasons = _gate(er, cfg)
     er.config_version = cfg.version
     return er
+
+
+def confirm_from_fork(
+    er: EffectiveRisk,
+    *,
+    confirmed: bool,
+    primary_rule: str,
+    tvl_usd: float | None,
+    fork_block: int | None = None,
+    cfg: EffectiveRiskConfig = CONFIG,
+) -> EffectiveRisk:
+    """Scrive in `er` i campi che SOLO il fork puo' stabilire, poi ri-valuta.
+
+    Un PoC CONFERMATO dal verifier (profitto reale dell'attaccante su fork) e'
+    evidenza empirica che: il valore si muove (`moves_value`), l'attaccante ne
+    controlla la destinazione (`destination_controllable`) e l'estrazione e'
+    dimostrata in un'unica esecuzione di test (`single_tx`). Evidenza `fork_sim`.
+
+    Se NON confermato non si inventa nulla: i campi dinamici restano com'erano
+    (tipicamente null), e il gate continua a non essere eleggibile per dato
+    mancante. Questo e' il ponte che rende `eligible=True` possibile dal vivo,
+    senza mai dedurre l'atomicita' dalla sola analisi statica.
+    """
+    if confirmed:
+        ev = [Evidence(source="fork_sim", ref="poc_confirmed", block=fork_block)]
+        er.value_path.moves_value = Observation(value=True, confidence=Confidence.HIGH, evidence=ev)
+        er.value_path.destination_controllable = Observation(
+            value=True, confidence=Confidence.HIGH, evidence=ev)
+        # single_tx: il PoC dimostra l'estrazione in un'unica esecuzione di test;
+        # confidence MEDIUM perche' "una esecuzione" non garantisce "una sola tx".
+        er.atomicity.single_tx = Observation(value=True, confidence=Confidence.MEDIUM, evidence=ev)
+    return evaluate(er, primary_rule=primary_rule, tvl_usd=tvl_usd, cfg=cfg)
