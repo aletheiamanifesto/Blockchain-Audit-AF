@@ -194,6 +194,29 @@ def _run_chains(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_feedback(a) -> int:
+    from scout.calibration import FeedbackStore, confidence_from_precision
+
+    store = FeedbackStore(a.store)
+    if a.finding_id and a.rule and a.decision:
+        rec = store.record(a.finding_id, a.rule, a.decision, a.outcome, a.notes)
+        print(f"registrato: {rec}")
+    elif not a.report:
+        print("niente da fare: passa --finding-id --rule --decision, oppure --report")
+        return 2
+    if a.report or (a.finding_id and a.rule and a.decision):
+        prec = store.precision()
+        if not prec:
+            print("nessun feedback utilizzabile per la precisione.")
+            return 0
+        print(f"{'regola':32} {'TP':>4} {'FP':>4} {'prec':>6}  confidence")
+        for rule, rp in sorted(prec.items()):
+            conf = confidence_from_precision(rp.precision, rp.n)
+            pr = f"{rp.precision:.2f}" if rp.precision is not None else "  n/d"
+            print(f"{rule:32} {rp.tp:>4} {rp.fp:>4} {pr:>6}  {conf.value}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="scout")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -232,6 +255,17 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--chain", default="ethereum", choices=sorted(CHAINS))
     t.add_argument("--block", type=int, default=None, help="blocco (default: latest)")
     t.set_defaults(func=_run_tvl)
+
+    fb = sub.add_parser("feedback", help="registra un feedback e calibra la confidence per regola")
+    fb.add_argument("--store", default="out/feedback.jsonl", help="store JSONL append-only")
+    fb.add_argument("--finding-id", dest="finding_id", default=None)
+    fb.add_argument("--rule", default=None, help="regola primaria del finding (es. R10_UNPROTECTED_MINT)")
+    fb.add_argument("--decision", default=None,
+                    choices=["rescued", "ignored", "false_positive", "missed", "duplicate"])
+    fb.add_argument("--outcome", default=None)
+    fb.add_argument("--notes", default=None)
+    fb.add_argument("--report", action="store_true", help="stampa la precisione/confidence per regola")
+    fb.set_defaults(func=_run_feedback)
 
     args = p.parse_args(argv)
     return args.func(args)
