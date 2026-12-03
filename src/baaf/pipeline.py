@@ -38,10 +38,15 @@ def run_pipeline(
     """Esegue la pipeline completa. `on_event` riceve messaggi di avanzamento."""
     report = AuditReport(source=source)
 
-    # 2. analisi statica: Slither se disponibile, pattern regex sempre
+    # 2. analisi statica: Slither se disponibile, pattern regex sempre.
+    # Su sorgente ricostruito dal bytecode (percorso B) Slither non si applica
+    # (non e' Solidity compilabile): si usano solo i pattern sul testo disponibile.
     on_event("Analisi statica...")
+    bytecode_mode = getattr(source, "source_kind", "verified") == "bytecode"
     hints: list[StaticHint] = []
-    if slither_available():
+    if bytecode_mode:
+        on_event("  → sorgente ricostruito dal bytecode: salto Slither")
+    elif slither_available():
         hints += run_slither(source)
         on_event(f"  → Slither: {len(hints)} hint")
     else:

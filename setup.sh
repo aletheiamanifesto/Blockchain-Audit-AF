@@ -8,10 +8,11 @@
 #   - .env      -> da .env.example
 #
 # Uso:
-#   ./setup.sh              # installa tutto il possibile (consigliato)
-#   ./setup.sh --minimal    # solo Python + statica (nessun tool esterno)
-#   ./setup.sh --no-evm     # salta Foundry
-#   ./setup.sh --no-solana  # salta Rust
+#   ./setup.sh                 # installa tutto il possibile (consigliato)
+#   ./setup.sh --minimal       # solo Python + statica (nessun tool esterno)
+#   ./setup.sh --no-evm        # salta Foundry
+#   ./setup.sh --no-solana     # salta Rust
+#   ./setup.sh --with-heimdall # aggiunge il decompilatore heimdall (percorso B, build cargo)
 #
 # Non interrompe tutto se un'installazione opzionale fallisce (es. rete bloccata):
 # segnala e prosegue.
@@ -20,13 +21,15 @@ set -uo pipefail
 
 WANT_EVM=1
 WANT_SOLANA=1
+WANT_HEIMDALL=0
 
 for arg in "$@"; do
   case "$arg" in
-    --minimal)   WANT_EVM=0; WANT_SOLANA=0 ;;
-    --no-evm)    WANT_EVM=0 ;;
-    --no-solana) WANT_SOLANA=0 ;;
-    -h|--help)   sed -n '2,20p' "$0"; exit 0 ;;
+    --minimal)       WANT_EVM=0; WANT_SOLANA=0 ;;
+    --no-evm)        WANT_EVM=0 ;;
+    --no-solana)     WANT_SOLANA=0 ;;
+    --with-heimdall) WANT_HEIMDALL=1 ;;
+    -h|--help)       sed -n '2,21p' "$0"; exit 0 ;;
     *) echo "opzione sconosciuta: $arg"; exit 1 ;;
   esac
 done
@@ -126,6 +129,31 @@ if [ "$WANT_SOLANA" = 1 ]; then
   fi
 else
   b "Salto Rust (--no-solana/--minimal): niente dinamico Solana/NEAR."
+fi
+
+# ---------------------------------------------------------------- Percorso B (bytecode)
+# evmole (recupero ABI dal bytecode) e' gia' nei requirements scout: lo verifichiamo.
+if python -c "import evmole" >/dev/null 2>&1; then
+  ok "evmole presente: analisi dei contratti NON verificati abilitata (percorso B)."
+else
+  warn "evmole assente: il percorso B ripiega sull'estrazione grezza dei selettori."
+fi
+# heimdall (decompilatore) e' OPZIONALE: migliora solo la leggibilita' per la LLM.
+if [ "$WANT_HEIMDALL" = 1 ]; then
+  export PATH="$HOME/.cargo/bin:$PATH"
+  if have heimdall; then
+    ok "heimdall già presente."
+  elif have cargo; then
+    b "Installo heimdall (decompilatore, build cargo: può richiedere qualche minuto)..."
+    if cargo install --quiet --git https://github.com/Jon-Becker/heimdall-rs heimdall >/dev/null 2>&1 \
+       && have heimdall; then
+      ok "heimdall installato (decompilazione del percorso B attiva)."
+    else
+      warn "Installazione heimdall fallita; il percorso B funziona comunque senza decompilazione."
+    fi
+  else
+    warn "heimdall richiede cargo (Rust): installalo o rilancia senza --minimal/--no-solana."
+  fi
 fi
 
 # ---------------------------------------------------------------- Riepilogo

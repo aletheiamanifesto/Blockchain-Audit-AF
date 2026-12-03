@@ -93,6 +93,11 @@ class DeepConfig:
     promote_on_confirm: bool = True
     """Se un PoC e' confermato dal verifier, promuove il bucket ad ALERT."""
 
+    allow_bytecode: bool = True
+    """Percorso B: se il sorgente non e' verificato, ricostruisci dal bytecode
+    (ABI via evmole + decompilazione opzionale) e analizza comunque. La conferma
+    resta empirica (PoC su fork del contratto gia' deployato)."""
+
     on_event: Callable[[str], None] = _NOOP
 
 
@@ -171,28 +176,45 @@ def run_deep(finding: Finding, cfg: DeepConfig | None = None) -> Finding:
                                           "revision": finding.revision + 1})
 
     _ensure_baaf_importable()
-    from baaf.collector import fetch_source
+    from baaf.collector import fetch_source, fetch_bytecode, reconstruct_source, recovery_meta
     from baaf.config import CONFIG
     from baaf.pipeline import run_pipeline
 
     baaf_chain = BAAF_CHAIN_MAP.get(chain, chain)
 
-    # 1. sorgente verificato
-    t0 = time.perf_counter()
-    try:
-        ev(f"[deep] {addr} ({chain}): recupero sorgente...")
-        source = fetch_source(addr, baaf_chain)
-    except Exception as exc:  # noqa: BLE001
-        ev(f"[deep] sorgente non disponibile: {exc}")
-        deep = DeepResult(status="no_source", source_available=False,
-                          tool_findings=[{"kind": "collector", "error": str(exc)[:200]}])
-        return finding.model_copy(update={"deep": deep, "stage": Stage.DEEP,
-                                          "revision": finding.revision + 1})
-
     # 2. fork_url: prima la mappa esplicita (scout), poi baaf.config
     fork_url = None
     if cfg.fork:
         fork_url = cfg.rpc_map.get(chain) or CONFIG.rpc_url(baaf_chain) or None
+
+    # 1. sorgente verificato; se manca, PERCORSO B: ricostruzione dal bytecode
+    t0 = time.perf_counter()
+    recovery: dict | None = None
+    try:
+        ev(f"[deep] {addr} ({chain}): recupero sorgente...")
+        source = fetch_source(addr, baaf_chain)
+    except Exception as exc:  # noqa: BLE001
+        rpc = cfg.rpc_map.get(chain) or CONFIG.rpc_url(baaf_chain) or None
+        if not cfg.allow_bytecode or not rpc:
+            ev(f"[deep] sorgente non disponibile: {exc}")
+            deep = DeepResult(status="no_source", source_available=False,
+                              tool_findings=[{"kind": "collector", "error": str(exc)[:200]}])
+            return finding.model_copy(update={"deep": deep, "stage": Stage.DEEP,
+                                              "revision": finding.revision + 1})
+        try:
+            ev(f"[deep] non verificato; percorso B: ricostruisco dal bytecode...")
+            code = fetch_bytecode(addr, rpc)
+            source = reconstruct_source(addr, baaf_chain, code)
+            recovery = recovery_meta(addr, baaf_chain, code)
+            ev(f"[deep] ricostruiti {recovery['functions']} selettori "
+               f"(evmole={recovery['tools'].get('evmole')}, "
+               f"heimdall={recovery['tools'].get('heimdall')})")
+        except Exception as exc2:  # noqa: BLE001
+            ev(f"[deep] ricostruzione fallita: {exc2}")
+            deep = DeepResult(status="no_source", source_available=False,
+                              tool_findings=[{"kind": "bytecode", "error": str(exc2)[:200]}])
+            return finding.model_copy(update={"deep": deep, "stage": Stage.DEEP,
+                                              "revision": finding.revision + 1})
 
     # 3. static_only se richiesto o se manca la chiave LLM (triage/PoC inagibili)
     static_only = cfg.static_only or not CONFIG.anthropic_api_key
@@ -216,10 +238,13 @@ def run_deep(finding: Finding, cfg: DeepConfig | None = None) -> Finding:
                                           "revision": finding.revision + 1})
 
     confirmed = _confirmed(report)
+    tool_findings = _hints_to_tool_findings(report)
+    if recovery is not None:
+        tool_findings.insert(0, recovery)  # in testa: dice che e' analisi da bytecode
     deep = DeepResult(
         status="ok",
-        source_available=True,
-        tool_findings=_hints_to_tool_findings(report),
+        source_available=recovery is None,  # False = analizzato dal bytecode (percorso B)
+        tool_findings=tool_findings,
         max_extractable_usd=None,  # baaf verifica il profitto come booleano, non in USD
         exploit_calldata=None,     # il PoC e' un test Foundry, non calldata grezza
         fork_block=None,

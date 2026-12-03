@@ -20,6 +20,8 @@ class ContractSource(BaseModel):
     name: str
     address: str | None = None
     chain: str | None = None
+    # "verified" = sorgente pubblicato; "bytecode" = ricostruito dal bytecode (percorso B)
+    source_kind: str = "verified"
     # mappa path -> contenuto; un file locale è {name: code}
     files: dict[str, str]
 
