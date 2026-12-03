@@ -42,6 +42,29 @@ Seguono proxy→implementazione (EIP-1967/1822/1167) e delega EIP-7702.
 - Fix collaterale: collisione di firma `skim(address)` (marker strong di `amm_pair`)
   non dirotta più la classe di un vault con coverage piena.
 
+### Backtest su corpus reale — fatto
+`scout/backtest.py` + `scout backtest` + `tests/fixtures/corpus_real/` (manifest +
+`.hex` committati, replay offline/deterministico). Negativi = bytecode mainnet di
+15 blue-chip verificati; positivi = riproduzioni compilate (solc) con overlay
+fork-confermato. Rigenerazione: `scratchpad/build_corpus.py`.
+
+Risultati misurati (config `effective_risk.2026.12.1`):
+- **FP = 0 / 1000** a ogni soglia sui 15 blue-chip — **anche dove le regole sparano**:
+  AAVE→R06(critical, score 39.9), steakUSDC/gtUSDC→R11(21.0), WBTC/USDC→R05(14.7),
+  WETH/LINK/cDAI→R03(18.9). Il gate+score tiene tutti sotto la soglia di alert e
+  `eligible=False`: è la prova che il sistema è preciso anche con regole rumorose.
+- **Recall takeover@75 = 0.67 (2/3)**: R01 (88.0) e R06 (93.7) confermati-eligible;
+  R10 su mint compilato = MISS.
+- lowsev (selfdestruct) e watch (R11 donation) restano sotto soglia **by design**.
+
+Limite di recall **misurato** (non congetturato): le regole access-control usano il
+range shallow del selettore; quando il compilatore fattorizza la logica (SSTORE/CALLER)
+fuori da quel range via jump-table calcolata, la regola **manca** (R10 su
+`mint(address,uint256)`, R08 degrada a R04). Non si allarga alla closure in fretta:
+il jump-following statico non segue i jump calcolati → rischio di mancare i check
+CALLER fattorizzati e produrre FP "non protetto". Fix corretto: CFG/source (sotto).
+Non è stato toccato il core delle regole.
+
 ## Roadmap — Fase 2 (detector mirati)
 
 Prerequisito trasversale: **source ingestion** (Blockscout/Etherscan/Sourcify) +

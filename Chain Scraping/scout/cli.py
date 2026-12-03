@@ -260,6 +260,13 @@ async def _run_watch(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_backtest(args: argparse.Namespace) -> int:
+    from scout.backtest import format_report, run
+
+    print(format_report(run()))
+    return 0
+
+
 def _run_add_chain(args: argparse.Namespace) -> int:
     """Aggancia una chain EVM nuova: sonda l'RPC e la scrive nel registro."""
     async def go() -> int:
@@ -357,6 +364,9 @@ def main(argv: list[str] | None = None) -> int:
     ac.add_argument("--confirmations", type=int, default=5)
     ac.add_argument("--block-time", dest="block_time", type=float, default=0.5)
     ac.set_defaults(func=_run_add_chain)
+
+    bt = sub.add_parser("backtest", help="replay di calibrazione sul corpus reale (recall@soglia, FP/1000)")
+    bt.set_defaults(func=_run_backtest)
 
     args = p.parse_args(argv)
     return args.func(args)
