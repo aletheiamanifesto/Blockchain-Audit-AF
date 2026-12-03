@@ -34,6 +34,10 @@ _SUPPLY_WRITE = re.compile(
     r"balances?\s*\[[^\]]+\]\s*[-+]?=|_balances\s*\[[^\]]+\]\s*[-+]?=)"
 )
 _SELF_BALANCE_READ = re.compile(r"\.balanceOf\s*\(\s*address\s*\(\s*this\s*\)\s*\)")
+# chiamata esterna di basso livello: <id>.call( oppure <id>.call{...}(
+_LOWLEVEL_CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\.call\s*[({]")
+# nomi di parametro di una funzione, dall'header (best-effort)
+_PARAM_NAME = re.compile(r"\b(?:address|bytes(?:\d+)?|Call\w*|address\s+payable)\b[^,()]*?\b([a-z]\w*)\s*(?=,|\))")
 
 
 @dataclass
@@ -144,6 +148,98 @@ def _supply_change_signals(bundle: SourceBundle) -> list[SourceSignal]:
     return out
 
 
+def _params_of(header: str) -> set[str]:
+    """Nomi dei parametri dall'header (best-effort)."""
+    inner = header[header.find("(") + 1: header.rfind(")")] if "(" in header else ""
+    return set(_PARAM_NAME.findall(inner))
+
+
+def _call_data_arg(body: str, call_pos: int) -> str | None:
+    """Estrae l'argomento `data` di un `<t>.call{...}(<data>)` a partire da `.call`.
+
+    Ritorna la stringa degli argomenti (graffe di value/gas escluse), o None se malformato.
+    """
+    i = body.find(".call", call_pos)
+    if i < 0:
+        return None
+    j = i + len(".call")
+    while j < len(body) and body[j].isspace():
+        j += 1
+    if j < len(body) and body[j] == "{":           # blocco {value:..., gas:...}
+        depth = 0
+        while j < len(body):
+            if body[j] == "{":
+                depth += 1
+            elif body[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    j += 1
+                    break
+            j += 1
+        while j < len(body) and body[j].isspace():
+            j += 1
+    if j >= len(body) or body[j] != "(":           # argomenti della call
+        return None
+    depth, k = 0, j
+    while k < len(body):
+        if body[k] == "(":
+            depth += 1
+        elif body[k] == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        k += 1
+    return body[j + 1:k]
+
+
+def _is_empty_data(arg: str) -> bool:
+    a = arg.strip()
+    return a in ("", '""', "''", 'bytes("")', "hex''", 'hex""')
+
+
+def s_r15_arbitrary_call(bundle: SourceBundle) -> SourceSignal | None:
+    """Router/executor: `.call` di basso livello su un target CONTROLLATO dal chiamante,
+    con **calldata non vuota** (si puo' invocare qualsiasi funzione: superficie da drain).
+
+    Scatta se `<t>.call{...}(<data>)` con `<data>` non vuota e:
+      - `<t>` e' un parametro di una funzione external/public, oppure
+      - `<t>` deriva da un campo calldata `.target` (firma Call3/executor).
+    Esclude di proposito gli helper di libreria tipo OZ `Address.sendValue`
+    (`recipient.call{value}("")`, dati vuoti) e i target fissi (variabili di stato).
+    """
+    sol = strip_comments(bundle.source_text)
+    for f in functions(sol):
+        params = _params_of(f.header)
+        external = _is_externally_callable(f.header)
+        for m in _LOWLEVEL_CALL.finditer(f.body):
+            t = m.group(1)
+            if t in ("this", "address"):
+                continue
+            data = _call_data_arg(f.body, m.start())
+            if data is None or _is_empty_data(data):
+                continue  # value-only (sendValue-like): non invoca funzioni arbitrarie
+            target_from_calldata = False
+            controllable = t in params and external
+            if not controllable:
+                asg = re.search(rf"\b{re.escape(t)}\s*=\s*([^;]+);", f.body)
+                if asg:
+                    rhs = asg.group(1)
+                    target_from_calldata = ".target" in rhs
+                    if target_from_calldata or (
+                        external and (re.search(r"\[\s*\w+\s*\]", rhs)
+                                      or any(p in re.findall(r"[A-Za-z_]\w*", rhs) for p in params))
+                    ):
+                        controllable = True
+            if controllable or target_from_calldata:
+                return SourceSignal(
+                    rule_id="R15_ARBITRARY_EXTERNAL_CALL", severity="medium", confidence=0.6,
+                    title="call esterna di basso livello con target e calldata controllati (router/executor)",
+                    evidence={"function": f.name, "target": t,
+                              "note": "superficie da drain di approvazioni/fondi residui; verdetto su fork"},
+                )
+    return None
+
+
 def analyze_source(bundle: SourceBundle) -> list[SourceSignal]:
     """Tutti i segnali source-grade per un bundle verificato."""
     if not bundle.source_text.strip():
@@ -153,4 +249,7 @@ def analyze_source(bundle: SourceBundle) -> list[SourceSignal]:
     if r11:
         out.append(r11)
     out.extend(_supply_change_signals(bundle))
+    r15 = s_r15_arbitrary_call(bundle)
+    if r15:
+        out.append(r15)
     return out

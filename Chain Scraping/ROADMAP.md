@@ -16,7 +16,7 @@ pattern a rischio, **non esegue attacchi**. Ogni PoC va eseguito solo su fork/lo
 
 ### Classificazione contratti (componente 1)
 - `scout/fastpath/classify.py`: dai selettori → `erc20 / erc721 / erc4626_vault /
-  amm_pair / lending_ctoken / bridge` + capability (`upgradeable/ownable/
+  amm_pair / lending_ctoken / router / bridge` + capability (`upgradeable/ownable/
   access_control/mintable`). È il **routing** per i detector mirati.
 - Agganciato ai finding: `contract.category` + `contract.category_tags`.
 - **Bridge** riconosciuto per selettori keccak-verificati delle famiglie canoniche
@@ -96,6 +96,14 @@ donation cross-function: `getCash*` legge `balanceOf(address(this))` + `exchange
 cambiano la supply senza guardia). Conservativi (in dubbio non scattano: DAI, con `mint`
 `auth`-guardato, resta muto → niente FP). Source-grade (confidence > del bytecode WATCH)
 ma pur sempre segnali di routing: il verdetto resta al deep stage su fork.
+**S-R15** (router/executor a call arbitrarie): `<t>.call{...}(<data>)` con target E calldata
+controllati dal chiamante (parametro, o campo calldata `.target` stile Call3) → superficie da
+drain di approvazioni/fondi residui. Esclude gli helper tipo OZ `Address.sendValue` (dati
+vuoti) e i target fissi (variabili di stato). Verificato live su Relay `RelayRouter` → scatta
+e fa da ponte a `INV-ROUTER-NO-STANDING-FUNDS` / `INV-ROUTER-TARGET-ALLOWLISTED`; muto su
+DAI/WETH/UniV2/OP-bridge/cToken. Il rilevamento a bytecode è volutamente NON spedito: empirico
+sui 16 blue-chip, `CALL`+`CALLDATACOPY` manca il vero multicall (fattorizzato, muro CFG) e
+spara su 6/16 → solo source-grade + classe `router`.
 
 | # | detector | classe bersaglio | stato |
 |---|----------|------------------|-------|
@@ -106,6 +114,7 @@ ma pur sempre segnali di routing: il verdetto resta al deep stage su fork.
 | 2e | Invariant generator (template per classe) | vault/AMM/lending/stable/erc20 | **fatto** (`scout/fastpath/invariants.py` + `scout invariants`; ponte regola→invariante→PoC) |
 | 2a | Reentrancy/callback double-mint | vault/NFT con callback (SolV-style) | **fatto** (R14 WATCH: callback al destinatario in conio/claim senza guard; booster CEI) |
 | 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | **fatto in gran parte** (R06/R10/R12/R08 + governance-topology) |
+| router | Call esterna arbitraria (approval/funds drain) | router/multicall-executor | **fatto** (classe `router` + **S-R15 source-grade**; invarianti NO-STANDING-FUNDS / TARGET-ALLOWLISTED; bytecode non affidabile → non spedito) |
 
 ### Motore dinamico (onesto)
 Non sintesi generale di exploit: **harness templati per pattern**, istanziati sul

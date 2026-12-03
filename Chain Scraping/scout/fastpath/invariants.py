@@ -108,6 +108,28 @@ _BY_CLASS: dict[str, list[Invariant]] = {
             "senza autorizzazione => rotto.",
         ),
     ],
+    "router": [
+        Invariant(
+            "INV-ROUTER-NO-STANDING-FUNDS", "il router non trattiene valore sfruttabile",
+            "router",
+            "approvazioni e saldi residui nel router non devono poter essere drenati da call "
+            "costruite: a fine tx il router non trattiene fondi e non si appoggia ad approvazioni "
+            "permanenti degli utenti",
+            "high", ["R15_ARBITRARY_EXTERNAL_CALL"],
+            "fork: lascia un'approvazione/un saldo residuo sul router; un attaccante costruisce "
+            "una call (target+calldata arbitrari) che fa transferFrom/trasferisce quel residuo; "
+            "deve fallire o non drenare nulla.",
+        ),
+        Invariant(
+            "INV-ROUTER-TARGET-ALLOWLISTED", "target della call governati",
+            "router",
+            "i target delle call di basso livello sono ristretti (allowlist), non solo una denylist "
+            "aggirabile; nessuna call verso token/contratti che detengono approvazioni di terzi",
+            "medium", ["R15_ARBITRARY_EXTERNAL_CALL"],
+            "statico/fork: verifica che esista un controllo di allowlist sul target; una denylist "
+            "parziale (es. solo un hook registry) non basta.",
+        ),
+    ],
     "bridge": [
         Invariant(
             "INV-BRIDGE-MINT-BACKED", "conio coperto dal lock",

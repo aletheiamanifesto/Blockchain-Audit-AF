@@ -87,3 +87,17 @@ def test_bridge_does_not_fire_on_erc20():
     # un token normale non deve mai essere letto come bridge
     c = classify(ERC20)
     assert "bridge" not in c.tags
+
+
+# --- router / multicall-executor ------------------------------------------- #
+
+def test_router_multicall3():
+    # aggregate + aggregate3 + aggregate3Value + tryAggregate -> router
+    c = classify({0x252DBA42, 0x82AD56CB, 0x174DEA71, 0xBCE38BD7})
+    assert c.primary == "router" and "router" in c.tags
+
+
+def test_plain_multicall_not_router():
+    # multicall(bytes[]) da solo (batching comune) non deve bastare
+    c = classify({0xAC9650D8} | ERC20)
+    assert "router" not in c.tags

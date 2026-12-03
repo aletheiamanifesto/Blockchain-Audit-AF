@@ -10,6 +10,7 @@ from scout.enrich.source_rules import (
     analyze_source,
     functions,
     s_r11_ctoken_donation,
+    s_r15_arbitrary_call,
     strip_comments,
 )
 from scout.ingest.source import SourceBundle
@@ -115,3 +116,41 @@ def test_internal_mint_not_flagged():
     # _mint interno (non esternamente richiamabile) non e' un ingresso: niente finding
     src = "contract T { function _mint(address to, uint a) internal { totalSupply += a; } }"
     assert analyze_source(_bundle(src)) == []
+
+
+# --- S-R15 call esterna arbitraria (router/executor) ----------------------- #
+
+# executor pubblico: target = parametro, calldata = parametro -> arbitrario
+EXEC_PARAM = ("contract R { function exec(address to, bytes calldata data) external {"
+              " (bool ok,) = to.call{value: msg.value}(data); require(ok); } }")
+# executor Call3-style: target da campo calldata .target in una funzione interna
+EXEC_CALL3 = ("contract R { struct C { address target; bytes callData; }"
+              " function multicall(C[] calldata calls) external { _agg(calls); }"
+              " function _agg(C[] calldata calls) internal { address target = calls[0].target;"
+              " (bool ok,) = target.call{value: 0}(calls[0].callData); require(ok); } }")
+# sendValue-like: dati VUOTI -> non invoca funzioni arbitrarie -> muto
+SENDVALUE = ("contract A { function sendValue(address recipient, uint256 amount) internal {"
+             ' (bool ok,) = recipient.call{value: amount}(""); require(ok); } }')
+# target FISSO (variabile di stato) -> non arbitrario -> muto
+FIXED_TARGET = ("contract F { address router;"
+                " function poke(bytes calldata data) external { (bool ok,) = router.call(data); require(ok); } }")
+
+
+def test_s_r15_fires_on_external_param_executor():
+    s = s_r15_arbitrary_call(_bundle(EXEC_PARAM))
+    assert s and s.rule_id == "R15_ARBITRARY_EXTERNAL_CALL"
+    assert s.evidence["target"] == "to" and s.evidence["function"] == "exec"
+
+
+def test_s_r15_fires_on_call3_target_field():
+    s = s_r15_arbitrary_call(_bundle(EXEC_CALL3))
+    assert s and s.evidence["target"] == "target"
+
+
+def test_s_r15_silent_on_empty_data_sendvalue():
+    assert s_r15_arbitrary_call(_bundle(SENDVALUE)) is None
+
+
+def test_s_r15_silent_on_fixed_state_target():
+    # router.call(data): target e' una variabile di stato, non controllata dal chiamante
+    assert s_r15_arbitrary_call(_bundle(FIXED_TARGET)) is None

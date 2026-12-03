@@ -40,6 +40,14 @@ _SIG: dict[str, dict[str, set[int]]] = {
         "core": {0xA0712D68, 0xDB006A75, 0xC5EBEAEC, 0x182DF0F5, 0xBD6D894D, 0x6F307DC3},
         "strong": {0x182DF0F5, 0xBD6D894D},  # exchangeRateStored / Current
     },
+    "router": {
+        # router/multicall-executor standard (Multicall3 / OZ). I router con multicall
+        # CUSTOM (es. Relay RelayRouter) non matchano per selettore -> li prende S-R15 sul
+        # source. `multicall(bytes[])` da solo NON basta (batching comune, basso rischio):
+        # serve un executor di target arbitrari (aggregate3/aggregate3Value/tryAggregate).
+        "core": {0x174DEA71, 0x82AD56CB, 0x252DBA42, 0xBCE38BD7, 0xAC9650D8},
+        "strong": {0x174DEA71, 0x82AD56CB},  # aggregate3Value / aggregate3
+    },
     "bridge": {
         # Selettori keccak-verificati delle famiglie bridge canoniche. Le ABI sono
         # disgiunte tra famiglie (OP Stack != Arbitrum != Polygon), quindi non si usa
@@ -82,7 +90,7 @@ _MINTABLE = {0x40C10F19, 0xA0712D68, 0x1249C58B}   # mint(address,uint256) / min
 
 # Priorita' per scegliere la classe primaria quando piu' firme combaciano (una vault e'
 # anche un erc20: vince la classe piu' specifica).
-_PRIORITY = ["amm_pair", "erc4626_vault", "lending_ctoken", "bridge", "erc721", "erc20"]
+_PRIORITY = ["amm_pair", "erc4626_vault", "lending_ctoken", "router", "bridge", "erc721", "erc20"]
 
 
 @dataclass
