@@ -17,7 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "scout.finding.v1"
+SCHEMA_VERSION = "scout.finding.v1.1"  # v1.1: aggiunto effective_risk (additivo, nullable)
 RULE_SET_VERSION = "2026.12.1"
 
 
@@ -152,6 +152,120 @@ class Links(_Base):
     source: str | None = None
 
 
+# --------------------------------------------------------------------------- #
+# effective_risk: quanto una condizione rilevata e' DAVVERO percorribile.
+# Regola non negoziabile: il valore sconosciuto e' `None` (null), mai 0, mai un
+# default ottimistico. Ogni numero osservabile porta con se' evidenza e confidence.
+# --------------------------------------------------------------------------- #
+class Evidence(_Base):
+    """Da dove viene un'osservazione. `ref` e `block` possono mancare."""
+
+    source: str                      # es. "dispatcher", "receipt_logs", "fork_sim", "storage_slot"
+    ref: str | None = None           # es. selettore, slot, tx hash, path
+    block: int | None = None
+
+
+class Observation(_Base):
+    """Un valore osservato + quanto ci credo + perche'.
+
+    `value=None` significa "non lo so": e' diverso da un valore noto pari a 0.
+    """
+
+    value: Any = None
+    confidence: Confidence = Confidence.NONE
+    evidence: list[Evidence] = Field(default_factory=list)
+
+
+class ReachScope(_Base):
+    """Dove si applica la raggiungibilita': selettore o range di PC della funzione."""
+
+    kind: Literal["selector", "function_range"] | None = None
+    selector: str | None = None
+    pc_start: int | None = None
+    pc_end: int | None = None
+
+
+class Reachability(_Base):
+    # entry.value in {"public","role_gated","owner_only","internal_only","unknown"}
+    entry: Observation = Field(default_factory=Observation)
+    requires_role: Observation = Field(default_factory=Observation)      # value: str|null
+    callable_by_eoa: Observation = Field(default_factory=Observation)    # value: bool|null
+    scope: ReachScope = Field(default_factory=ReachScope)
+
+
+class ValuePath(_Base):
+    moves_value: Observation = Field(default_factory=Observation)                 # bool|null
+    # value_kind.value in {"native","erc20","erc721","erc1155","accounting_only","none","unknown"}
+    value_kind: Observation = Field(default_factory=Observation)
+    destination_controllable: Observation = Field(default_factory=Observation)    # bool|null
+    max_outflow_estimate: Observation = Field(default_factory=Observation)        # decimal|null
+    # outflow_basis.value in {"balance","reserves","accounting","logs","unknown"}
+    outflow_basis: Observation = Field(default_factory=Observation)
+
+
+class Atomicity(_Base):
+    single_tx: Observation = Field(default_factory=Observation)                   # bool|null
+    blocks_required: Observation = Field(default_factory=Observation)             # int|null
+    capital_required_usd: Observation = Field(default_factory=Observation)        # decimal|null
+    # capital_source.value in {"none","own","flash","external","unknown"}
+    capital_source: Observation = Field(default_factory=Observation)
+    state_persists_across_blocks: Observation = Field(default_factory=Observation)  # bool|null
+
+
+class Guard(_Base):
+    kind: Literal[
+        "pause", "timelock", "per_tx_cap", "owner_veto", "allowlist",
+        "reentrancy_guard", "deadline", "circuit_breaker", "upgradeable_admin",
+    ]
+    active: bool | None = None       # None = non determinato (diverso da "inattiva")
+    evidence: list[Evidence] = Field(default_factory=list)
+
+
+class Competition(_Base):
+    public_visibility: Observation = Field(default_factory=Observation)      # bool|null
+    expected_window_blocks: Observation = Field(default_factory=Observation)  # int|null
+    ordering_sensitive: Observation = Field(default_factory=Observation)      # bool|null
+
+
+class Precondition(_Base):
+    description: str
+    satisfied: bool | None = None    # None = non verificabile dai dati in mano
+    evidence: list[Evidence] = Field(default_factory=list)
+
+
+class EffectiveRiskBucket(str, Enum):
+    NONE = "none"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class EffectiveRisk(_Base):
+    """Stima di percorribilita' reale: gate di eleggibilita' + score spiegabile.
+
+    Costruito senza argomenti da' tutto a `null`/`none`: e' lo stato "non so",
+    usato per i finding gia' emessi e come base prima del popolamento.
+    """
+
+    reachability: Reachability = Field(default_factory=Reachability)
+    value_path: ValuePath = Field(default_factory=ValuePath)
+    atomicity: Atomicity = Field(default_factory=Atomicity)
+    guards: list[Guard] = Field(default_factory=list)
+    competition: Competition = Field(default_factory=Competition)
+    preconditions: list[Precondition] = Field(default_factory=list)
+
+    # gate
+    eligible: bool = False
+    blocking_reasons: list[str] = Field(default_factory=list)
+
+    # risultato (null finche' non calcolato: mai 0 di default)
+    value: float | None = None
+    bucket: EffectiveRiskBucket = EffectiveRiskBucket.NONE
+    components: list[ScoreComponent] = Field(default_factory=list)
+    config_version: str | None = None
+
+
 class Finding(_Base):
     schema_: str = Field(default=SCHEMA_VERSION, alias="schema")
     event_id: str
@@ -166,6 +280,7 @@ class Finding(_Base):
     score: Score
     dedup: DedupInfo
     deep: DeepResult | None = None
+    effective_risk: EffectiveRisk | None = None
     links: Links = Field(default_factory=Links)
 
 

@@ -1,0 +1,1018 @@
+{
+  "$defs": {
+    "Asset": {
+      "properties": {
+        "amount": {
+          "title": "Amount",
+          "type": "string"
+        },
+        "symbol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Symbol"
+        },
+        "token": {
+          "title": "Token",
+          "type": "string"
+        },
+        "usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Usd"
+        }
+      },
+      "required": [
+        "token",
+        "amount"
+      ],
+      "title": "Asset",
+      "type": "object"
+    },
+    "Atomicity": {
+      "properties": {
+        "blocks_required": {
+          "$ref": "#/$defs/Observation"
+        },
+        "capital_required_usd": {
+          "$ref": "#/$defs/Observation"
+        },
+        "capital_source": {
+          "$ref": "#/$defs/Observation"
+        },
+        "single_tx": {
+          "$ref": "#/$defs/Observation"
+        },
+        "state_persists_across_blocks": {
+          "$ref": "#/$defs/Observation"
+        }
+      },
+      "title": "Atomicity",
+      "type": "object"
+    },
+    "Bucket": {
+      "enum": [
+        "noise",
+        "watch",
+        "deep",
+        "alert"
+      ],
+      "title": "Bucket",
+      "type": "string"
+    },
+    "ChainRef": {
+      "properties": {
+        "block": {
+          "title": "Block",
+          "type": "integer"
+        },
+        "block_hash": {
+          "title": "Block Hash",
+          "type": "string"
+        },
+        "finality": {
+          "$ref": "#/$defs/Finality",
+          "default": "head"
+        },
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "block",
+        "block_hash"
+      ],
+      "title": "ChainRef",
+      "type": "object"
+    },
+    "Competition": {
+      "properties": {
+        "expected_window_blocks": {
+          "$ref": "#/$defs/Observation"
+        },
+        "ordering_sensitive": {
+          "$ref": "#/$defs/Observation"
+        },
+        "public_visibility": {
+          "$ref": "#/$defs/Observation"
+        }
+      },
+      "title": "Competition",
+      "type": "object"
+    },
+    "Confidence": {
+      "enum": [
+        "none",
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "Confidence",
+      "type": "string"
+    },
+    "ContractRef": {
+      "properties": {
+        "address": {
+          "title": "Address",
+          "type": "string"
+        },
+        "code_hash": {
+          "title": "Code Hash",
+          "type": "string"
+        },
+        "code_hash_skeleton": {
+          "title": "Code Hash Skeleton",
+          "type": "string"
+        },
+        "compiler": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compiler"
+        },
+        "delegation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delegation"
+        },
+        "deployer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deployer"
+        },
+        "factory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Factory"
+        },
+        "proxy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProxyInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "size_bytes": {
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "tx_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tx Hash"
+        },
+        "verified": {
+          "default": false,
+          "title": "Verified",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "address",
+        "code_hash",
+        "code_hash_skeleton",
+        "size_bytes"
+      ],
+      "title": "ContractRef",
+      "type": "object"
+    },
+    "DedupInfo": {
+      "properties": {
+        "family_key": {
+          "title": "Family Key",
+          "type": "string"
+        },
+        "first_of_family": {
+          "default": true,
+          "title": "First Of Family",
+          "type": "boolean"
+        },
+        "occurrences": {
+          "default": 1,
+          "title": "Occurrences",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "family_key"
+      ],
+      "title": "DedupInfo",
+      "type": "object"
+    },
+    "DeepResult": {
+      "properties": {
+        "exploit_calldata": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exploit Calldata"
+        },
+        "fork_block": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fork Block"
+        },
+        "max_extractable_usd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Extractable Usd"
+        },
+        "source_available": {
+          "default": false,
+          "title": "Source Available",
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "timeout",
+            "no_source",
+            "error"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "storage_layout": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Storage Layout"
+        },
+        "tool_findings": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Tool Findings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "DeepResult",
+      "type": "object"
+    },
+    "EffectiveRisk": {
+      "description": "Stima di percorribilita' reale: gate di eleggibilita' + score spiegabile.\n\nCostruito senza argomenti da' tutto a `null`/`none`: e' lo stato \"non so\",\nusato per i finding gia' emessi e come base prima del popolamento.",
+      "properties": {
+        "atomicity": {
+          "$ref": "#/$defs/Atomicity"
+        },
+        "blocking_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocking Reasons",
+          "type": "array"
+        },
+        "bucket": {
+          "$ref": "#/$defs/EffectiveRiskBucket",
+          "default": "none"
+        },
+        "competition": {
+          "$ref": "#/$defs/Competition"
+        },
+        "components": {
+          "items": {
+            "$ref": "#/$defs/ScoreComponent"
+          },
+          "title": "Components",
+          "type": "array"
+        },
+        "config_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Config Version"
+        },
+        "eligible": {
+          "default": false,
+          "title": "Eligible",
+          "type": "boolean"
+        },
+        "guards": {
+          "items": {
+            "$ref": "#/$defs/Guard"
+          },
+          "title": "Guards",
+          "type": "array"
+        },
+        "preconditions": {
+          "items": {
+            "$ref": "#/$defs/Precondition"
+          },
+          "title": "Preconditions",
+          "type": "array"
+        },
+        "reachability": {
+          "$ref": "#/$defs/Reachability"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "value_path": {
+          "$ref": "#/$defs/ValuePath"
+        }
+      },
+      "title": "EffectiveRisk",
+      "type": "object"
+    },
+    "EffectiveRiskBucket": {
+      "enum": [
+        "none",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "EffectiveRiskBucket",
+      "type": "string"
+    },
+    "Evidence": {
+      "description": "Da dove viene un'osservazione. `ref` e `block` possono mancare.",
+      "properties": {
+        "block": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Block"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Finality": {
+      "enum": [
+        "head",
+        "confirmed",
+        "orphaned"
+      ],
+      "title": "Finality",
+      "type": "string"
+    },
+    "Guard": {
+      "properties": {
+        "active": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Active"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "pause",
+            "timelock",
+            "per_tx_cap",
+            "owner_veto",
+            "allowlist",
+            "reentrancy_guard",
+            "deadline",
+            "circuit_breaker",
+            "upgradeable_admin"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Guard",
+      "type": "object"
+    },
+    "Links": {
+      "properties": {
+        "explorer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Explorer"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        }
+      },
+      "title": "Links",
+      "type": "object"
+    },
+    "Observation": {
+      "description": "Un valore osservato + quanto ci credo + perche'.\n\n`value=None` significa \"non lo so\": e' diverso da un valore noto pari a 0.",
+      "properties": {
+        "confidence": {
+          "$ref": "#/$defs/Confidence",
+          "default": "none"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "value": {
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "title": "Observation",
+      "type": "object"
+    },
+    "Precondition": {
+      "properties": {
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "satisfied": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Satisfied"
+        }
+      },
+      "required": [
+        "description"
+      ],
+      "title": "Precondition",
+      "type": "object"
+    },
+    "ProxyInfo": {
+      "properties": {
+        "admin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Admin"
+        },
+        "implementation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Implementation"
+        },
+        "kind": {
+          "enum": [
+            "eip1167",
+            "eip1967",
+            "eip1967_beacon",
+            "eip1822",
+            "eip2535",
+            "clone_with_args",
+            "unknown"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "upgradeable_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Upgradeable By"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ProxyInfo",
+      "type": "object"
+    },
+    "ReachScope": {
+      "description": "Dove si applica la raggiungibilita': selettore o range di PC della funzione.",
+      "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "selector",
+                "function_range"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "pc_end": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pc End"
+        },
+        "pc_start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pc Start"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector"
+        }
+      },
+      "title": "ReachScope",
+      "type": "object"
+    },
+    "Reachability": {
+      "properties": {
+        "callable_by_eoa": {
+          "$ref": "#/$defs/Observation"
+        },
+        "entry": {
+          "$ref": "#/$defs/Observation"
+        },
+        "requires_role": {
+          "$ref": "#/$defs/Observation"
+        },
+        "scope": {
+          "$ref": "#/$defs/ReachScope"
+        }
+      },
+      "title": "Reachability",
+      "type": "object"
+    },
+    "Score": {
+      "properties": {
+        "bucket": {
+          "$ref": "#/$defs/Bucket"
+        },
+        "components": {
+          "items": {
+            "$ref": "#/$defs/ScoreComponent"
+          },
+          "title": "Components",
+          "type": "array"
+        },
+        "rule_set_version": {
+          "default": "2026.12.1",
+          "title": "Rule Set Version",
+          "type": "string"
+        },
+        "value": {
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "bucket"
+      ],
+      "title": "Score",
+      "type": "object"
+    },
+    "ScoreComponent": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "number"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "title": "ScoreComponent",
+      "type": "object"
+    },
+    "Severity": {
+      "enum": [
+        "info",
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "Signal": {
+      "properties": {
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "additionalProperties": true,
+          "title": "Evidence",
+          "type": "object"
+        },
+        "function": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Function"
+        },
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "selector": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Selector"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "severity",
+        "confidence",
+        "title"
+      ],
+      "title": "Signal",
+      "type": "object"
+    },
+    "Stage": {
+      "enum": [
+        "fast",
+        "deep",
+        "rescore"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "Tvl": {
+      "properties": {
+        "assets": {
+          "items": {
+            "$ref": "#/$defs/Asset"
+          },
+          "title": "Assets",
+          "type": "array"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence",
+          "default": "none"
+        },
+        "method": {
+          "default": "none",
+          "enum": [
+            "receipt_transfers+multicall",
+            "pair_reserves",
+            "balance_snapshot",
+            "none"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "usd_estimate": {
+          "title": "Usd Estimate",
+          "type": "number"
+        }
+      },
+      "required": [
+        "usd_estimate"
+      ],
+      "title": "Tvl",
+      "type": "object"
+    },
+    "ValuePath": {
+      "properties": {
+        "destination_controllable": {
+          "$ref": "#/$defs/Observation"
+        },
+        "max_outflow_estimate": {
+          "$ref": "#/$defs/Observation"
+        },
+        "moves_value": {
+          "$ref": "#/$defs/Observation"
+        },
+        "outflow_basis": {
+          "$ref": "#/$defs/Observation"
+        },
+        "value_kind": {
+          "$ref": "#/$defs/Observation"
+        }
+      },
+      "title": "ValuePath",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "chain": {
+      "$ref": "#/$defs/ChainRef"
+    },
+    "contract": {
+      "$ref": "#/$defs/ContractRef"
+    },
+    "dedup": {
+      "$ref": "#/$defs/DedupInfo"
+    },
+    "deep": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DeepResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "effective_risk": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EffectiveRisk"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "emitted_at": {
+      "format": "date-time",
+      "title": "Emitted At",
+      "type": "string"
+    },
+    "event_id": {
+      "title": "Event Id",
+      "type": "string"
+    },
+    "finding_id": {
+      "title": "Finding Id",
+      "type": "string"
+    },
+    "links": {
+      "$ref": "#/$defs/Links"
+    },
+    "revision": {
+      "default": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "schema": {
+      "default": "scout.finding.v1.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "score": {
+      "$ref": "#/$defs/Score"
+    },
+    "signals": {
+      "items": {
+        "$ref": "#/$defs/Signal"
+      },
+      "title": "Signals",
+      "type": "array"
+    },
+    "stage": {
+      "$ref": "#/$defs/Stage"
+    },
+    "tvl": {
+      "$ref": "#/$defs/Tvl"
+    }
+  },
+  "required": [
+    "event_id",
+    "finding_id",
+    "stage",
+    "emitted_at",
+    "chain",
+    "contract",
+    "tvl",
+    "score",
+    "dedup"
+  ],
+  "title": "Finding",
+  "type": "object"
+}
