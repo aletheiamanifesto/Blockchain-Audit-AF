@@ -22,21 +22,66 @@ pattern a rischio, **non esegue attacchi**. Ogni PoC va eseguito solo su fork/lo
 
 ### Regole access-control (fast path)
 R01 init non protetto · R03 delegatecall · R04 selfdestruct · R05 tx.origin ·
-R06 upgrade non protetto · R08 selfdestruct non protetto · R10 mint non protetto.
-Seguono proxy→implementazione (EIP-1967/1822/1167) e delega EIP-7702.
+R06 upgrade non protetto · R08 selfdestruct non protetto · R10 mint non protetto ·
+**R11** donation/inflation · **R12** burn non protetto · **R13** oracle spot
+manipolabile · **R14** callback/reentrancy double-mint.
+Seguono proxy→implementazione (EIP-1967/1822/1167) e delega EIP-7702. Il bytecode
+viene ripulito dal trailer di metadata CBOR prima del disassemblaggio.
+
+### Detector 2c — Donation/inflation (R11) — fatto (bytecode-only)
+- Scatta quando il **prezzo delle share è derivato dal saldo on-chain**
+  (`balanceOf(address(this))`/`SELFBALANCE`) **raggiungibile dal corpo** di una
+  funzione di tasso/conversione — reachability bounded sui salti interni.
+- Verificato live: **scatta** su MetaMorpho steakUSDC/gtUSDC (`totalAssets()` legge
+  il saldo); **muto** su sDAI/sFRAX (tasso dal pot DSR, fonte esterna → niente FP).
+- È un **segnale di routing** MEDIUM/0.50, non un verdetto: la mitigazione
+  (virtual-offset/dead-shares OZ v5) è quasi invisibile nel bytecode → `effective_risk`
+  resta `eligible=False` finché lo stage deep (source/fork) non la esclude.
+- **Limite noto**: la derivazione *cross-function* dei cToken (Compound/Venus: saldo
+  letto in `getCashPrior()` via jump-table calcolata) non è ricostruibile col
+  jump-following statico → demandata a source/CFG. Si evita così anche il rumore di
+  flaggare in blocco ogni fork di Compound.
+- Fix collaterale: collisione di firma `skim(address)` (marker strong di `amm_pair`)
+  non dirotta più la classe di un vault con coverage piena.
+
+### Backtest su corpus reale — fatto
+`scout/backtest.py` + `scout backtest` + `tests/fixtures/corpus_real/` (manifest +
+`.hex` committati, replay offline/deterministico). Negativi = bytecode mainnet di
+15 blue-chip verificati; positivi = riproduzioni compilate (solc) con overlay
+fork-confermato. Rigenerazione: `scratchpad/build_corpus.py`.
+
+Risultati misurati (config `effective_risk.2026.12.1`):
+- **FP = 0 / 1000** a ogni soglia sui 15 blue-chip — **anche dove le regole sparano**:
+  AAVE→R06(critical, score 39.9), steakUSDC/gtUSDC→R11(21.0), WBTC/USDC→R05(14.7),
+  WETH/LINK/cDAI→R03(18.9). Il gate+score tiene tutti sotto la soglia di alert e
+  `eligible=False`: è la prova che il sistema è preciso anche con regole rumorose.
+- **Recall takeover@75 = 0.67 (2/3)**: R01 (88.0) e R06 (93.7) confermati-eligible;
+  R10 su mint compilato = MISS.
+- lowsev (selfdestruct) e watch (R11 donation) restano sotto soglia **by design**.
+
+Limite di recall **misurato** (non congetturato): le regole access-control usano il
+range shallow del selettore; quando il compilatore fattorizza la logica (SSTORE/CALLER)
+fuori da quel range via jump-table calcolata, la regola **manca** (R10 su
+`mint(address,uint256)`, R08 degrada a R04). Non si allarga alla closure in fretta:
+il jump-following statico non segue i jump calcolati → rischio di mancare i check
+CALLER fattorizzati e produrre FP "non protetto". Fix corretto: CFG/source (sotto).
+Non è stato toccato il core delle regole.
 
 ## Roadmap — Fase 2 (detector mirati)
 
 Prerequisito trasversale: **source ingestion** (Blockscout/Etherscan/Sourcify) +
-storage-layout/ruoli. I detector 2a–2c/2e sono molto più affidabili col source.
+storage-layout/ruoli. Resta il moltiplicatore di recall (sblocca il caso cToken di
+R11, il burn fattorizzato di R12 e la conferma delle mitigazioni).
 
 | # | detector | classe bersaglio | stato |
 |---|----------|------------------|-------|
-| 2c | Donation & supply-cap (inflation) | ERC4626 / lending (Venus-style) | da fare |
-| 2b | Burn/transfer accounting | AMM pair / token deflazionistico (BCE-style) | da fare |
-| 2a | Reentrancy/callback double-mint | vault con callback (SolV-style) | da fare |
-| 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | parziale (R06/R10/R08) |
-| 2e | Invariant generator (template per classe) | vault/AMM/lending/stable | da fare |
+| 2c | Donation & supply-cap (inflation) | ERC4626 / lending (Venus-style) | **fatto** (R11, bytecode; cToken cross-fn → source) |
+| 2b | Burn/transfer accounting | AMM pair / token deflazionistico (BCE-style) | **fatto** (R12, bytecode; stesso limite CFG di R10) |
+| oracle | Prezzo spot manipolabile (flash-loan) | consumer di prezzo (lending/vault) | **fatto** (R13 WATCH: getReserves/getAmountsOut senza TWAP/feed) |
+| gov | Governance-topology (admin key = TVL) | tutte (proxy/ownable) | **fatto** (`scout/enrich/governance.py` + `scout governance`) |
+| 2e | Invariant generator (template per classe) | vault/AMM/lending/stable/erc20 | **fatto** (`scout/fastpath/invariants.py` + `scout invariants`; ponte regola→invariante→PoC) |
+| 2a | Reentrancy/callback double-mint | vault/NFT con callback (SolV-style) | **fatto** (R14 WATCH: callback al destinatario in conio/claim senza guard; booster CEI) |
+| 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | **fatto in gran parte** (R06/R10/R12/R08 + governance-topology) |
 
 ### Motore dinamico (onesto)
 Non sintesi generale di exploit: **harness templati per pattern**, istanziati sul

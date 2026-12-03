@@ -23,6 +23,27 @@ class Op:
     data: bytes
 
 
+def strip_metadata(code: bytes) -> bytes:
+    """Rimuove il trailer di metadata CBOR che solc appende al runtime bytecode.
+
+    Senza questo, il linear-sweep disassembla i byte di metadata come opcode: byte
+    come 0x33 (CALLER) o 0xff (SELFDESTRUCT) diventano "istruzioni" spurie, falsando
+    le regole che guardano la fine del codice (CALLER fantasma -> regola "protetta"
+    mancata; SELFDESTRUCT fantasma -> R04 falso positivo).
+
+    Formato: ...<CBOR map>, poi 2 byte big-endian con la LUNGHEZZA del CBOR. Il map
+    inizia con 0xa1..0xa4 (mappa di 1..4 coppie). Si taglia solo se il trailer e'
+    coerente, cosi' un bytecode senza metadata non viene toccato.
+    """
+    if len(code) < 4:
+        return code
+    mlen = int.from_bytes(code[-2:], "big")
+    total = mlen + 2
+    if 4 <= total <= len(code) and code[len(code) - total] in (0xA1, 0xA2, 0xA3, 0xA4):
+        return code[: len(code) - total]
+    return code
+
+
 def iter_ops(code: bytes):
     i, n = 0, len(code)
     while i < n:
@@ -46,6 +67,7 @@ class Disassembly:
 
     @classmethod
     def build(cls, code: bytes) -> "Disassembly":
+        code = strip_metadata(code)
         d = cls(code=code)
         d.ops = list(iter_ops(code))
         d.jumpdests = {o.offset for o in d.ops if o.op == JUMPDEST}

@@ -85,7 +85,10 @@ def classify(selectors: set[int]) -> Classification:
         cov, strong = _coverage(selectors, sig)
         coverage[name] = round(cov, 2)
         # una classe e' "taggata" con >=50% dei core, oppure con un marker strong
-        if cov >= 0.5 or strong:
+        # MA solo se accompagnato da una coverage minima: un singolo selettore strong
+        # che collide per firma (es. skim(address) su un vault vs un AMM pair) non deve
+        # far vincere una classe con core-coverage quasi nulla.
+        if cov >= 0.5 or (strong and cov >= 0.25):
             conf = min(0.95, 0.45 + 0.5 * cov + (0.2 if strong else 0.0))
             tags.append(name)
             best_conf[name] = round(conf, 2)
