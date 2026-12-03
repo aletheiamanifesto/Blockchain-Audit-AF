@@ -22,13 +22,14 @@ from scout.contract.schema import (
     Finding,
     Links,
     Score,
+    ScoreComponent,
     Stage,
     Tvl,
 )
 from scout.fastpath.capability import detect_capability
 from scout.fastpath.codekind import delegation_target
 from scout.fastpath.disasm import Disassembly
-from scout.fastpath.effective_risk import populate_static
+from scout.fastpath.effective_risk import evaluate, populate_static
 from scout.fastpath.hashes import analyze_code
 from scout.fastpath.proxy import detect_proxy
 from scout.fastpath.rules import RuleContext, run_rules
@@ -184,6 +185,13 @@ def analyze_deployment(
     eff = populate_static(
         signals=signals, disasm=disasm, capability=cap, tvl=tvl,
         block=dep.block_number, proxy=proxy,
+    )
+    eff = evaluate(eff, primary_rule=primary, tvl_usd=tvl.usd_estimate)
+    # effective_risk entra nello score ESISTENTE come componente (non lo riscrive):
+    # il consumer vede il contributo di percorribilita' accanto ai fattori classici.
+    score.components.append(
+        ScoreComponent(name="effective_risk", value=eff.value if eff.value is not None else 0.0,
+                       note=f"bucket={eff.bucket.value} eligible={eff.eligible}")
     )
 
     explorer = EXPLORERS.get(chain.cfg.name, "https://example.org/address/{}")

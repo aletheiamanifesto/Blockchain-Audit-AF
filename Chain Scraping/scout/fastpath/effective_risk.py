@@ -11,22 +11,27 @@ ottimistico. Ogni osservazione porta `evidence` e `confidence`.
 
 from __future__ import annotations
 
+import math
+
 from scout.contract.schema import (
     Atomicity,
     Competition,
     Confidence,
     EffectiveRisk,
+    EffectiveRiskBucket,
     Evidence,
     Guard,
     Observation,
     Precondition,
     Reachability,
     ReachScope,
+    ScoreComponent,
     Signal,
     Tvl,
     ValuePath,
 )
 from scout.contract.schema import ProxyInfo
+from scout.contract.effective_risk_config import CONFIG, EffectiveRiskConfig
 from scout.fastpath.capability import Capability
 from scout.fastpath.disasm import Disassembly
 
@@ -195,5 +200,128 @@ def populate_static(
         guards=guards,
         competition=comp,
         preconditions=preconds,
-        # gate e formula: non qui
+        # gate e formula: vedi evaluate()
     )
+
+
+# --------------------------------------------------------------------------- #
+# gate + formula (Step 3): puri, deterministici, spiegabili.
+# --------------------------------------------------------------------------- #
+def _bucket_for(value: float, cfg: EffectiveRiskConfig) -> EffectiveRiskBucket:
+    t = cfg.thresholds
+    if value >= t.critical:
+        return EffectiveRiskBucket.CRITICAL
+    if value >= t.high:
+        return EffectiveRiskBucket.HIGH
+    if value >= t.medium:
+        return EffectiveRiskBucket.MEDIUM
+    if value >= t.low:
+        return EffectiveRiskBucket.LOW
+    return EffectiveRiskBucket.NONE
+
+
+def _gate(er: EffectiveRisk, cfg: EffectiveRiskConfig) -> tuple[bool, list[str]]:
+    """Gate severo. Distingue 'non so' (null) da 'no' (False): entrambi bloccano,
+    ma con motivazioni diverse in chiaro."""
+    reasons: list[str] = []
+
+    def need_true(obs_value, label: str):
+        if obs_value is None:
+            reasons.append(f"dato mancante: {label}")
+        elif obs_value is not True:
+            reasons.append(f"condizione non soddisfatta: {label}")
+
+    need_true(er.reachability.callable_by_eoa.value, "callable_by_eoa")
+    need_true(er.value_path.moves_value.value, "moves_value")
+    need_true(er.value_path.destination_controllable.value, "destination_controllable")
+    need_true(er.atomicity.single_tx.value, "single_tx")
+    for g in er.guards:
+        if g.active and g.kind in cfg.blocking:
+            reasons.append(f"guardia attiva bloccante: {g.kind}")
+    return (not reasons), reasons
+
+
+def _reach_weight(er: EffectiveRisk, cfg: EffectiveRiskConfig) -> float:
+    entry = er.reachability.entry.value
+    return cfg.reach_weight.get(entry or "unknown", cfg.reach_weight["unknown"])
+
+
+def _value_weight(er: EffectiveRisk, cfg: EffectiveRiskConfig) -> float:
+    moves = er.value_path.moves_value.value
+    if moves is True:
+        kind = er.value_path.value_kind.value or "unknown"
+        return cfg.value_kind_weight.get(kind, cfg.value_kind_weight["unknown"])
+    if moves is None:
+        return cfg.value_weight_moves_null
+    return cfg.value_weight_moves_false
+
+
+def _atomicity_weight(er: EffectiveRisk, cfg: EffectiveRiskConfig) -> float:
+    st = er.atomicity.single_tx.value
+    key = "true" if st is True else ("false" if st is False else "null")
+    return cfg.atomicity_weight[key]
+
+
+def _size_factor(tvl_usd: float | None, cfg: EffectiveRiskConfig) -> float:
+    if not tvl_usd or tvl_usd <= 0:
+        return 1.0  # al deploy il TVL e' ~0: non si deve AZZERARE il rischio (amplifica solo)
+    return min(1.0, math.log10(1 + tvl_usd) / math.log10(1 + cfg.ref_tvl))
+
+
+def evaluate(
+    er: EffectiveRisk,
+    primary_rule: str,
+    tvl_usd: float | None,
+    cfg: EffectiveRiskConfig = CONFIG,
+) -> EffectiveRisk:
+    """Calcola gate, score e bucket e li scrive su `er`. Puro e deterministico.
+
+        base = class_prior * reach_w * value_w * atomicity_w   (prior gia' in 0..100)
+        guard_penalty = prod(1 - w_guard) per ogni guardia ATTIVA
+        competition_penalty = 0.6 se public_visibility e ordering_sensitive, else 1.0
+        size_factor = min(1, log10(1+tvl)/log10(1+REF_TVL))   (al deploy = 1.0)
+        value = clamp(base/100 * ... * 100 ... )  -> vedi sotto
+
+    Il prior e' gia' in scala 0..100; gli altri sono fattori 0..1, quindi:
+        value = clamp(prior * reach_w * value_w * atom_w
+                      * guard_penalty * competition_penalty * size_factor, 0, 100)
+    """
+    prior = cfg.class_prior.get(primary_rule, cfg.class_prior_default)
+    reach_w = _reach_weight(er, cfg)
+    value_w = _value_weight(er, cfg)
+    atom_w = _atomicity_weight(er, cfg)
+
+    guard_penalty = 1.0
+    active_guards = [g.kind for g in er.guards if g.active]
+    for kind in active_guards:
+        guard_penalty *= (1 - cfg.guard_weight.get(kind, 0.0))
+
+    pub = er.competition.public_visibility.value is True
+    ordering = er.competition.ordering_sensitive.value is True
+    competition_penalty = cfg.competition_penalty if (pub and ordering) else 1.0
+
+    size_factor = _size_factor(tvl_usd, cfg)
+
+    value = prior * reach_w * value_w * atom_w * guard_penalty * competition_penalty * size_factor
+    value = round(max(0.0, min(100.0, value)), 2)
+
+    er.components = [
+        ScoreComponent(name="class_prior", value=round(prior, 2), note=primary_rule),
+        ScoreComponent(name="reach_weight", value=round(reach_w, 3),
+                       note=str(er.reachability.entry.value)),
+        ScoreComponent(name="value_weight", value=round(value_w, 3),
+                       note=f"moves={er.value_path.moves_value.value} kind={er.value_path.value_kind.value}"),
+        ScoreComponent(name="atomicity_weight", value=round(atom_w, 3),
+                       note=f"single_tx={er.atomicity.single_tx.value}"),
+        ScoreComponent(name="guard_penalty", value=round(guard_penalty, 3),
+                       note=",".join(active_guards) or "nessuna guardia attiva"),
+        ScoreComponent(name="competition_penalty", value=competition_penalty,
+                       note=f"public={pub} ordering={ordering}"),
+        ScoreComponent(name="size_factor", value=round(size_factor, 3),
+                       note=f"tvl={tvl_usd or 0}"),
+    ]
+    er.value = value
+    er.bucket = _bucket_for(value, cfg)
+    er.eligible, er.blocking_reasons = _gate(er, cfg)
+    er.config_version = cfg.version
+    return er
