@@ -1,0 +1,117 @@
+"""Matcher source-grade: S-R11 cToken donation + S-R10/S-R12 mint/burn non protetti.
+
+Fixture sintetiche + il pattern cToken REALE (getCashPrior di Compound). I matcher sono
+conservativi: in dubbio NON scattano (precisione > recall).
+"""
+
+from __future__ import annotations
+
+from scout.enrich.source_rules import (
+    analyze_source,
+    functions,
+    s_r11_ctoken_donation,
+    strip_comments,
+)
+from scout.ingest.source import SourceBundle
+
+
+def _bundle(src: str) -> SourceBundle:
+    return SourceBundle(address="0x0", chain_id=1, verified="match", sources={"C.sol": src})
+
+
+# pattern cToken reale (Compound CErc20)
+CTOKEN = """
+contract CErc20 {
+    address public underlying;
+    function exchangeRateStored() public view returns (uint) { return exchangeRateStoredInternal(); }
+    function exchangeRateStoredInternal() internal view returns (uint) {
+        return getCashPrior() + totalBorrows - totalReserves;
+    }
+    function getCashPrior() internal view returns (uint) {
+        EIP20Interface token = EIP20Interface(underlying);
+        return token.balanceOf(address(this));
+    }
+}
+"""
+
+VULN_BURN = "contract T { uint public totalSupply; function burn(uint a) external { totalSupply -= a; } }"
+GUARDED_BURN_MOD = "contract T { uint public totalSupply; function burn(uint a) external onlyOwner { totalSupply -= a; } }"
+GUARDED_BURN_BODY = ("contract T { uint public totalSupply; address owner;"
+                     " function burn(uint a) external { require(msg.sender == owner); totalSupply -= a; } }")
+VULN_MINT = "contract T { function mint(address to, uint a) external { _mint(to, a); } }"
+GUARDED_MINT = "contract T { function mint(address to, uint a) external onlyMinter { _mint(to, a); } }"
+
+
+# --- utilita' -------------------------------------------------------------- #
+
+def test_strip_comments_removes_line_and_block():
+    s = strip_comments("a // nope\n b /* x\n y */ c")
+    assert "nope" not in s and "x" not in s and "a" in s and "c" in s
+
+
+def test_functions_balances_braces():
+    fns = functions("contract C { function f() public { if (x) { g(); } } function h() external {} }")
+    names = {f.name for f in fns}
+    assert names == {"f", "h"}
+    f = next(x for x in fns if x.name == "f")
+    assert "g();" in f.body and "external" not in f.header
+
+
+def test_functions_skips_abstract_declaration():
+    assert functions("interface I { function f() external; }") == []
+
+
+# --- S-R11 cToken donation ------------------------------------------------- #
+
+def test_s_r11_fires_on_real_ctoken_pattern():
+    s = s_r11_ctoken_donation(_bundle(CTOKEN))
+    assert s and s.rule_id == "R11_DONATION_MANIPULABLE_RATE"
+    assert s.evidence["function"] == "getCashPrior"
+    assert s.grade == "source" and s.confidence == 0.65
+
+
+def test_s_r11_silent_without_exchange_rate():
+    # legge il saldo di se' ma non e' un consumer di tasso -> niente finding
+    src = ("contract V { function getCashPrior() internal view returns (uint) {"
+           " return token.balanceOf(address(this)); } }")
+    assert s_r11_ctoken_donation(_bundle(src)) is None
+
+
+def test_s_r11_silent_when_balance_read_is_commented():
+    src = CTOKEN.replace("return token.balanceOf(address(this));",
+                         "// return token.balanceOf(address(this));\n return cash;")
+    assert s_r11_ctoken_donation(_bundle(src)) is None
+
+
+# --- S-R10 / S-R12 mint/burn non protetti ---------------------------------- #
+
+def test_s_r12_fires_on_unprotected_burn():
+    sigs = analyze_source(_bundle(VULN_BURN))
+    assert any(s.rule_id == "R12_UNPROTECTED_BURN" for s in sigs)
+
+
+def test_s_r12_silent_with_modifier_guard():
+    assert analyze_source(_bundle(GUARDED_BURN_MOD)) == []
+
+
+def test_s_r12_silent_with_msg_sender_check():
+    assert analyze_source(_bundle(GUARDED_BURN_BODY)) == []
+
+
+def test_s_r10_fires_on_unprotected_mint():
+    sigs = analyze_source(_bundle(VULN_MINT))
+    assert any(s.rule_id == "R10_UNPROTECTED_MINT" for s in sigs)
+
+
+def test_s_r10_silent_when_guarded():
+    assert analyze_source(_bundle(GUARDED_MINT)) == []
+
+
+def test_analyze_source_empty_bundle():
+    assert analyze_source(SourceBundle(address="0x0", chain_id=1)) == []
+
+
+def test_internal_mint_not_flagged():
+    # _mint interno (non esternamente richiamabile) non e' un ingresso: niente finding
+    src = "contract T { function _mint(address to, uint a) internal { totalSupply += a; } }"
+    assert analyze_source(_bundle(src)) == []

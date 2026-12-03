@@ -88,10 +88,19 @@ RootChainManager, che le slot EIP-1967/legacy NON intercettano, risolto all'impl
 detector cross-function (cToken di R11, burn fattorizzato di R12) e la conferma delle
 mitigazioni, e agganciare l'ingestion al pipeline (ora è on-demand: modulo + CLI).
 
+**Matcher source-grade** (`scout/enrich/source_rules.py` + `scout source --rules`): chiudono
+i buchi di recall del CFG shallow-range usando il source verificato. **S-R11** (cToken
+donation cross-function: `getCash*` legge `balanceOf(address(this))` + `exchangeRateStored`)
+— verificato live su Compound CErc20Delegate → scatta su `getCashPrior` e fa da ponte a
+`INV-CTOKEN-RATE-MONOTONE`. **S-R10/S-R12** (mint/burn esternamente richiamabili che
+cambiano la supply senza guardia). Conservativi (in dubbio non scattano: DAI, con `mint`
+`auth`-guardato, resta muto → niente FP). Source-grade (confidence > del bytecode WATCH)
+ma pur sempre segnali di routing: il verdetto resta al deep stage su fork.
+
 | # | detector | classe bersaglio | stato |
 |---|----------|------------------|-------|
-| 2c | Donation & supply-cap (inflation) | ERC4626 / lending (Venus-style) | **fatto** (R11, bytecode; cToken cross-fn → source) |
-| 2b | Burn/transfer accounting | AMM pair / token deflazionistico (BCE-style) | **fatto** (R12, bytecode; stesso limite CFG di R10) |
+| 2c | Donation & supply-cap (inflation) | ERC4626 / lending (Venus-style) | **fatto** (R11 bytecode + **S-R11 source-grade** per il cToken cross-fn: `getCash*`→`balanceOf(this)`) |
+| 2b | Burn/transfer accounting | AMM pair / token deflazionistico (BCE-style) | **fatto** (R12 bytecode + **S-R10/S-R12 source-grade** per il mint/burn fattorizzato non protetto) |
 | oracle | Prezzo spot manipolabile (flash-loan) | consumer di prezzo (lending/vault) | **fatto** (R13 WATCH: getReserves/getAmountsOut senza TWAP/feed) |
 | gov | Governance-topology (admin key = TVL) | tutte (proxy/ownable) | **fatto** (`scout/enrich/governance.py` + `scout governance`) |
 | 2e | Invariant generator (template per classe) | vault/AMM/lending/stable/erc20 | **fatto** (`scout/fastpath/invariants.py` + `scout invariants`; ponte regola→invariante→PoC) |

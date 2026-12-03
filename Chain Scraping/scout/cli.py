@@ -224,7 +224,8 @@ def _run_source(args: argparse.Namespace) -> int:
         chain_id = CHAINS[args.chain].id if args.chain in CHAINS else 1
 
     async def go() -> int:
-        bundle = await fetch_source_http(args.address, chain_id=chain_id, base=args.base)
+        bundle = await fetch_source_http(args.address, chain_id=chain_id, base=args.base,
+                                         with_sources=args.rules)
         if bundle is None:
             print(f"{args.address} (chain {chain_id}): NON verificato su Sourcify")
             return 1
@@ -236,6 +237,19 @@ def _run_source(args: argparse.Namespace) -> int:
             print(f"  -> impl    {i}")
         print(f"ABI          {len(bundle.selectors)} funzioni")
         print(f"storage      {len(bundle.storage)} variabili")
+        if args.rules:
+            from scout.enrich.source_rules import analyze_source
+            from scout.fastpath.invariants import invariants_confirming
+            sigs = analyze_source(bundle)
+            print(f"segnali source-grade ({len(sigs)}):")
+            for s in sigs:
+                print(f"  [{s.severity:6}] {s.rule_id} conf={s.confidence} :: {s.title}")
+                print(f"           funzione: {s.evidence.get('function')}")
+                invs = [i.id for i in invariants_confirming(s.rule_id)]
+                if invs:
+                    print(f"           invarianti da verificare: {', '.join(invs)}")
+            if not sigs:
+                print("  (nessuno)")
         return 0
 
     return asyncio.run(go())
@@ -473,6 +487,8 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--chain", default="ethereum", help="chain del registro, per derivare il chainId (default: ethereum)")
     sc.add_argument("--chain-id", dest="chain_id", type=int, default=None, help="chainId esplicito (scavalca --chain)")
     sc.add_argument("--base", default="https://sourcify.dev/server", help="base URL del server Sourcify")
+    sc.add_argument("--rules", action="store_true",
+                    help="esegue i matcher source-grade (S-R11 cToken donation, S-R10/R12 mint/burn non protetti)")
     sc.set_defaults(func=_run_source)
 
     args = p.parse_args(argv)

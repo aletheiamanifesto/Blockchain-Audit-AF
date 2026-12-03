@@ -24,6 +24,7 @@ from eth_utils import keccak
 
 SOURCIFY_BASE = "https://sourcify.dev/server"
 _FIELDS = "proxyResolution,compilation,storageLayout,abi"
+_FIELDS_SRC = _FIELDS + ",sources"
 
 
 class HttpClient(Protocol):
@@ -60,7 +61,13 @@ class SourceBundle:
     impl_addresses: list[str] = field(default_factory=list)
     storage: list[dict] = field(default_factory=list)   # [{slot,label,type}]
     abi: list[dict] = field(default_factory=list)
+    sources: dict[str, str] = field(default_factory=dict)  # filename -> contenuto Solidity
     provider: str = "sourcify"
+
+    @property
+    def source_text(self) -> str:
+        """Tutto il source concatenato (per i matcher source-grade)."""
+        return "\n".join(self.sources.values())
 
     @property
     def selectors(self) -> set[int]:
@@ -109,6 +116,14 @@ def parse_sourcify_v2(address: str, chain_id: int, payload: dict) -> SourceBundl
     abi = payload.get("abi")
     if not isinstance(abi, list):
         abi = comp.get("abi") if isinstance(comp.get("abi"), list) else []
+    raw_sources = payload.get("sources") or {}
+    sources: dict[str, str] = {}
+    if isinstance(raw_sources, dict):
+        for name, v in raw_sources.items():
+            if isinstance(v, dict) and isinstance(v.get("content"), str):
+                sources[name] = v["content"]
+            elif isinstance(v, str):
+                sources[name] = v
     return SourceBundle(
         address=address, chain_id=chain_id,
         verified=payload.get("match"),
@@ -119,18 +134,22 @@ def parse_sourcify_v2(address: str, chain_id: int, payload: dict) -> SourceBundl
         impl_addresses=impls,
         storage=storage,
         abi=abi,
+        sources=sources,
     )
 
 
 async def fetch_source(
-    client: HttpClient, address: str, *, chain_id: int = 1, base: str = SOURCIFY_BASE
+    client: HttpClient, address: str, *, chain_id: int = 1, base: str = SOURCIFY_BASE,
+    with_sources: bool = False,
 ) -> SourceBundle | None:
     """Scarica e normalizza il source verificato. None se non verificato (404).
 
     `client` e' un httpx.AsyncClient-like (iniettabile nei test): `await client.get(url)`
-    deve restituire un oggetto con `.status_code` e `.json()`.
+    deve restituire un oggetto con `.status_code` e `.json()`. Con `with_sources=True`
+    include anche i file Solidity (per i matcher source-grade).
     """
-    url = f"{base}/v2/contract/{chain_id}/{address}?fields={_FIELDS}"
+    fields = _FIELDS_SRC if with_sources else _FIELDS
+    url = f"{base}/v2/contract/{chain_id}/{address}?fields={fields}"
     r = await client.get(url)
     if r.status_code == 404:
         return None
@@ -150,10 +169,12 @@ async def resolve_implementation(
 
 
 async def fetch_source_http(
-    address: str, *, chain_id: int = 1, base: str = SOURCIFY_BASE, timeout: float = 25.0
+    address: str, *, chain_id: int = 1, base: str = SOURCIFY_BASE, timeout: float = 30.0,
+    with_sources: bool = False,
 ) -> SourceBundle | None:
     """Comodita' per l'uso reale: apre un client httpx e scarica il source. None se non verificato."""
     import httpx
 
     async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
-        return await fetch_source(client, address, chain_id=chain_id, base=base)
+        return await fetch_source(client, address, chain_id=chain_id, base=base,
+                                  with_sources=with_sources)
