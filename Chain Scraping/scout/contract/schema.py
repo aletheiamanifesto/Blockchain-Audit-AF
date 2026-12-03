@@ -86,6 +86,10 @@ class ContractRef(_Base):
     size_bytes: int
     compiler: str | None = None
     verified: bool = False
+    category: str | None = None
+    """Classe dedotta dai selettori (erc20/amm_pair/erc4626_vault/lending_ctoken/...),
+    per il routing ai detector mirati. None se non riconosciuta."""
+    category_tags: list[str] = Field(default_factory=list)
     proxy: ProxyInfo | None = None
     delegation: str | None = None
     """EIP-7702: se valorizzato, questo conto e' una DELEGA e i segnali/capability

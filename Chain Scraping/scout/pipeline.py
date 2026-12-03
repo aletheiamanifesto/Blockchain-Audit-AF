@@ -28,6 +28,7 @@ from scout.contract.schema import (
     Tvl,
 )
 from scout.fastpath.capability import detect_capability
+from scout.fastpath.classify import classify
 from scout.fastpath.codekind import delegation_target
 from scout.fastpath.disasm import Disassembly
 from scout.fastpath.effective_risk import evaluate, populate_static
@@ -199,6 +200,7 @@ def analyze_deployment(
 
     tvl = tvl or Tvl(usd_estimate=0.0, confidence="none", method="none")
     cap = detect_capability(disasm)   # potenziale d'impatto dal codice (indip. dai fondi)
+    klass = classify(set(disasm.functions.keys()))  # classe del contratto per il routing
     age = max(0.0, time.time() - int(timestamp_hex, 16))
     score: Score = score_finding(
         ScoreInput(
@@ -246,6 +248,8 @@ def analyze_deployment(
             code_hash_skeleton=info.skeleton_hash,
             size_bytes=info.size,
             compiler=info.compiler,
+            category=klass.primary if klass.primary != "unknown" else None,
+            category_tags=klass.tags,
             proxy=proxy,
             delegation=delegate_to,
         ),
