@@ -110,6 +110,48 @@ def test_ok_static(baaf, monkeypatch):
     assert f.score.bucket == Bucket.DEEP
 
 
+def test_delegation_routes_analysis_to_implementation(baaf, monkeypatch):
+    """EIP-7702: il deep stage deve recuperare sorgente/bytecode dall'IMPLEMENTAZIONE
+    puntata (contract.delegation), non dall'EOA — che di suo non ha codice."""
+    from baaf.models import ContractSource
+
+    seen: list[str] = []
+
+    def record(addr, chain):
+        seen.append(addr)
+        return ContractSource(name="V", address=addr, chain=chain, files={"V.sol": VULN})
+
+    monkeypatch.setattr(baaf, "fetch_source", record)
+
+    eoa = "0xead0d26003fc3b73f04a05db97e63d660a44f99f"
+    impl = "0xe40ccb2d94975c51bff0c004efdfd9b3a5796fa4"
+    f = _finding(Bucket.DEEP, addr=eoa)
+    f = f.model_copy(update={"contract": f.contract.model_copy(update={"delegation": impl})})
+
+    out = run_deep(f, DeepConfig(static_only=True))
+    # il collector e' stato interrogato sull'implementazione, non sull'EOA
+    assert seen == [impl]
+    # ma l'identita' del finding resta l'EOA
+    assert out.contract.address == eoa
+    assert out.contract.delegation == impl
+
+
+def test_no_delegation_uses_contract_address(baaf, monkeypatch):
+    """Senza delega il comportamento e' invariato: si analizza l'indirizzo stesso."""
+    from baaf.models import ContractSource
+
+    seen: list[str] = []
+    monkeypatch.setattr(
+        baaf, "fetch_source",
+        lambda addr, chain: (seen.append(addr),
+                             ContractSource(name="V", address=addr, chain=chain,
+                                            files={"V.sol": VULN}))[1],
+    )
+    f = _finding(Bucket.DEEP, addr="0xdeadbeef")
+    run_deep(f, DeepConfig(static_only=True))
+    assert seen == ["0xdeadbeef"]
+
+
 def test_run_deep_many_budget_and_filter(baaf, monkeypatch):
     from baaf.models import ContractSource
     monkeypatch.setattr(

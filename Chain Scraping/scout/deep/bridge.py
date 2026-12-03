@@ -169,6 +169,15 @@ def run_deep(finding: Finding, cfg: DeepConfig | None = None) -> Finding:
     addr = finding.contract.address
     chain = finding.chain.name
 
+    # EIP-7702: il finding e' un EOA delegato; il codice (e quindi sorgente,
+    # bytecode, selettori) sta all'IMPLEMENTAZIONE puntata, non sull'EOA — che di
+    # suo non ha codice. Si instrada ogni recupero del collector sul target di
+    # delega, mantenendo `addr` solo per identita'/log. Senza delega: invariato.
+    analysis_addr = finding.contract.delegation or addr
+    if analysis_addr != addr:
+        ev(f"[deep] delega 7702: analizzo l'implementazione {analysis_addr} "
+           f"(non l'EOA {addr})")
+
     if not baaf_available():
         deep = DeepResult(status="error", source_available=False,
                            tool_findings=[{"kind": "bridge", "error": "baaf non importabile"}])
@@ -192,7 +201,7 @@ def run_deep(finding: Finding, cfg: DeepConfig | None = None) -> Finding:
     recovery: dict | None = None
     try:
         ev(f"[deep] {addr} ({chain}): recupero sorgente...")
-        source = fetch_source(addr, baaf_chain)
+        source = fetch_source(analysis_addr, baaf_chain)
     except Exception as exc:  # noqa: BLE001
         rpc = cfg.rpc_map.get(chain) or CONFIG.rpc_url(baaf_chain) or None
         if not cfg.allow_bytecode or not rpc:
@@ -203,9 +212,9 @@ def run_deep(finding: Finding, cfg: DeepConfig | None = None) -> Finding:
                                               "revision": finding.revision + 1})
         try:
             ev(f"[deep] non verificato; percorso B: ricostruisco dal bytecode...")
-            code = fetch_bytecode(addr, rpc)
-            source = reconstruct_source(addr, baaf_chain, code)
-            recovery = recovery_meta(addr, baaf_chain, code)
+            code = fetch_bytecode(analysis_addr, rpc)
+            source = reconstruct_source(analysis_addr, baaf_chain, code)
+            recovery = recovery_meta(analysis_addr, baaf_chain, code)
             ev(f"[deep] ricostruiti {recovery['functions']} selettori "
                f"(evmole={recovery['tools'].get('evmole')}, "
                f"heimdall={recovery['tools'].get('heimdall')})")

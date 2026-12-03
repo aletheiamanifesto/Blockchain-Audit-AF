@@ -16,30 +16,12 @@ from pathlib import Path
 from scout.chains.evm import ChainConfig, EvmChain
 from scout.contract.schema import Bucket, Finding
 from scout.pipeline import scan
+from scout.registry import load_registry, probe, save_chain
 
-# RPC publicnode: stabili dietro proxy (eth.llamarpc.com puo' dare 525 via TLS proxy).
-CHAINS: dict[str, ChainConfig] = {
-    "base": ChainConfig(
-        id=8453, name="base", rpc_url="https://base-rpc.publicnode.com", confirmations=5
-    ),
-    "ethereum": ChainConfig(
-        id=1, name="ethereum", rpc_url="https://ethereum-rpc.publicnode.com",
-        confirmations=3, block_time_s=12,
-    ),
-    "arbitrum": ChainConfig(
-        id=42161, name="arbitrum", rpc_url="https://arbitrum-one-rpc.publicnode.com", confirmations=5
-    ),
-    "optimism": ChainConfig(
-        id=10, name="optimism", rpc_url="https://optimism-rpc.publicnode.com", confirmations=5
-    ),
-    "bsc": ChainConfig(
-        id=56, name="bsc", rpc_url="https://bsc-rpc.publicnode.com", confirmations=5, block_time_s=3
-    ),
-    "polygon": ChainConfig(
-        id=137, name="polygon", rpc_url="https://polygon-bor-rpc.publicnode.com", confirmations=10,
-        block_time_s=2,
-    ),
-}
+# Registro chain: builtin (scout/registry.py) + chain aggiunte a runtime
+# (config/chains.json, comando `scout add-chain`). Agganciare una chain EVM nuova
+# non richiede modifiche al codice.
+CHAINS: dict[str, ChainConfig] = load_registry()
 
 
 def _writer(path: Path):
@@ -217,6 +199,90 @@ def _run_feedback(a) -> int:
     return 0
 
 
+_SEV_ICON = {"critical": "\U0001f534", "high": "\U0001f7e0", "medium": "\U0001f7e1",
+             "low": "⚪", "info": "·"}
+_SEV_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+
+
+async def _run_watch(args: argparse.Namespace) -> int:
+    """Streaming real-time: segue la testa delle chain e analizza i blocchi nuovi."""
+    from scout.live import watch_many
+
+    if args.rpc:  # chain ad-hoc non in registro: si sonda al volo
+        info = await probe(args.rpc)
+        name = args.name or f"chain-{info['id']}"
+        cfgs = [ChainConfig(id=info["id"], name=name, rpc_url=args.rpc,
+                            confirmations=args.confirmations,
+                            has_block_receipts=info["has_block_receipts"],
+                            block_time_s=args.block_time)]
+        print(f"[watch] chain ad-hoc {name} (id {info['id']}, head {info['head']}, "
+              f"block_receipts={info['has_block_receipts']})")
+    else:
+        names = [n.strip() for n in args.chains.split(",")] if args.chains else list(CHAINS)
+        unknown = [n for n in names if n not in CHAINS]
+        if unknown:
+            print(f"chain sconosciute: {', '.join(unknown)}  (note: {', '.join(sorted(CHAINS))})",
+                  file=sys.stderr)
+            return 2
+        cfgs = [CHAINS[n] for n in names]
+
+    handle = None
+    write = None
+    if args.out:
+        handle, write = _writer(Path(args.out))
+
+    async def on_finding(f: Finding) -> None:
+        sev = max((s.severity.value for s in f.signals), key=lambda v: _SEV_RANK.get(v, 0), default="info")
+        icon = _SEV_ICON.get(sev, "?")
+        rules = ",".join(s.rule_id.split("_")[0] for s in f.signals)
+        addr = f.contract.address
+        bucket = f.score.bucket.value if hasattr(f.score.bucket, "value") else f.score.bucket
+        cat = f.contract.category or "-"
+        print(f"{icon} [{f.chain.name}] {addr[:10]}… {cat:<14} {rules:<18} "
+              f"score {f.score.value:>5} ({bucket}) blk {f.chain.block}", flush=True)
+        if write:
+            await write(f)
+
+    async def on_tick(chain: EvmChain, start: int, end: int, stats) -> None:
+        if args.verbose:
+            print(f"  · [{chain.cfg.name}] {start}..{end}  dep {stats.deployments}  "
+                  f"finding {stats.findings}  err {stats.errors}", flush=True)
+
+    print(f"[watch] {len(cfgs)} chain | discover={args.discover} | conc={args.concurrency} | "
+          f"{'once' if args.once else 'continuo'} | backfill={args.backfill}", flush=True)
+    try:
+        await watch_many(cfgs, on_finding, discover=args.discover, concurrency=args.concurrency,
+                         poll_s=args.poll, on_tick=on_tick, backfill=args.backfill,
+                         max_ticks=1 if args.once else None)
+    finally:
+        if handle:
+            handle.close()
+    return 0
+
+
+def _run_add_chain(args: argparse.Namespace) -> int:
+    """Aggancia una chain EVM nuova: sonda l'RPC e la scrive nel registro."""
+    async def go() -> int:
+        info = await probe(args.rpc)
+        if args.chain_id is not None and args.chain_id != info["id"]:
+            print(f"ATTENZIONE: chain id atteso {args.chain_id} ma l'RPC riporta {info['id']}",
+                  file=sys.stderr)
+        cfg = ChainConfig(
+            id=info["id"], name=args.name, rpc_url=args.rpc,
+            confirmations=args.confirmations, has_block_receipts=info["has_block_receipts"],
+            block_time_s=args.block_time,
+        )
+        path = save_chain(cfg)
+        print(f"agganciata '{cfg.name}'  id {cfg.id}  head {info['head']}  "
+              f"block_receipts={cfg.has_block_receipts}")
+        print(f"salvata in {path}")
+        print(f"ora: scout backfill --chain {cfg.name} --blocks 200 --emit   |   "
+              f"scout watch --chains {cfg.name}")
+        return 0
+
+    return asyncio.run(go())
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="scout")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -266,6 +332,31 @@ def main(argv: list[str] | None = None) -> int:
     fb.add_argument("--notes", default=None)
     fb.add_argument("--report", action="store_true", help="stampa la precisione/confidence per regola")
     fb.set_defaults(func=_run_feedback)
+
+    w = sub.add_parser("watch", help="streaming real-time: segue la testa delle chain e analizza i blocchi nuovi")
+    w.add_argument("--chains", default=None,
+                   help="chain del registro separate da virgola (default: tutte). Ignorato con --rpc")
+    w.add_argument("--rpc", default=None, help="RPC di una chain ad-hoc non nel registro (auto-probe)")
+    w.add_argument("--name", default=None, help="nome per la chain ad-hoc (default: chain-<id>)")
+    w.add_argument("--chain-id", dest="chain_id", type=int, default=None)
+    w.add_argument("--confirmations", type=int, default=5)
+    w.add_argument("--block-time", dest="block_time", type=float, default=0.5)
+    w.add_argument("--discover", choices=["direct", "logs"], default="logs")
+    w.add_argument("--concurrency", type=int, default=4)
+    w.add_argument("--poll", type=float, default=None, help="intervallo di polling in secondi")
+    w.add_argument("--backfill", type=int, default=0, help="blocchi dietro la testa da cui partire")
+    w.add_argument("--once", action="store_true", help="un solo giro di recupero, poi esce (test)")
+    w.add_argument("--out", default=None, help="append dei finding su file JSONL")
+    w.add_argument("--verbose", action="store_true", help="stampa anche l'avanzamento per blocco")
+    w.set_defaults(func=lambda a: asyncio.run(_run_watch(a)))
+
+    ac = sub.add_parser("add-chain", help="aggancia una chain EVM nuova (sonda l'RPC e la salva nel registro)")
+    ac.add_argument("name", help="nome con cui riferirsi alla chain (es. megaeth)")
+    ac.add_argument("--rpc", required=True, help="URL del nodo JSON-RPC")
+    ac.add_argument("--chain-id", dest="chain_id", type=int, default=None, help="atteso (verificato contro l'RPC)")
+    ac.add_argument("--confirmations", type=int, default=5)
+    ac.add_argument("--block-time", dest="block_time", type=float, default=0.5)
+    ac.set_defaults(func=_run_add_chain)
 
     args = p.parse_args(argv)
     return args.func(args)
