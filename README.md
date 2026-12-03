@@ -52,6 +52,36 @@ report Markdown + JSON.
 
 I passi 1, 2, 4(esecuzione) e 5 sono deterministici; solo 3 e 4(scrittura) usano l'LLM.
 
+## Scansione on-chain a monte: lo **scout** (fast-path)
+
+Prima del deep stage c'è un primo stadio che scorre i blocchi delle chain EVM e
+isola i contratti nuovi che meritano un'analisi profonda — vive in
+[`Chain Scraping/scout/`](Chain%20Scraping/scout).
+
+```
+ blocchi → scout (FAST, bytecode) → bucket → scout/deep → baaf (DEEP)
+           disasm · proxy · regole   NOISE/WATCH          sorgente o bytecode
+           scoring + effective_risk   DEEP/ALERT ─────────► + triage + PoC su fork
+```
+
+- **Scansione reale**: discovery dei deployment basata sui **log** (cattura anche i
+  contratti creati da factory, non solo le creazioni top-level), concorrente, p95 < 1 s/blocco.
+- **EIP-7702**: le deleghe (`0xef0100 + indirizzo`) non vengono scambiate per contratti;
+  lo scout **segue la freccia** e analizza il codice dell'implementazione puntata.
+- **Percorso B — contratti NON verificati**: se manca il sorgente, il deep stage lo
+  **ricostruisce dal bytecode** (ABI via `evmole`, decompilazione opzionale via heimdall)
+  e il PoC interagisce in fork col contratto già deployato. La conferma resta empirica.
+  Vedi [`Chain Scraping/docs/deep-integration.md`](Chain%20Scraping/docs/deep-integration.md).
+- **`effective_risk`**: ogni finding porta una stima **spiegabile** di quanto la
+  condizione sia davvero percorribile (gate di eleggibilità + score con `components[]`).
+  Il valore sconosciuto è `null`, mai `0`. Vedi
+  [`Chain Scraping/docs/effective-risk.md`](Chain%20Scraping/docs/effective-risk.md).
+
+```bash
+# scansione reale di 20 blocchi recenti (discovery log-based, stima TVL)
+cd "Chain Scraping" && python -m scout.cli backfill --chain ethereum --blocks 20 --discover logs --tvl
+```
+
 ## Copertura delle vulnerabilità (98 classi)
 
 La knowledge base [`src/baaf/knowledge/catalog.json`](src/baaf/knowledge/catalog.json)
@@ -215,7 +245,11 @@ verifier) sono funzionanti e testati; gli agenti LLM sono implementati ma vanno
 affinati un tipo di vulnerabilità alla volta. **Non trova 0-day in codice già
 auditato di produzione**: la logica di business e gli exploit cross-protocollo
 restano difficili. Serve a imparare il ciclo e ad automatizzare il lavoro
-ripetitivo del triage.
+ripetitivo del triage. Lo **scout** fast-path e `effective_risk` spostano il focus
+dall'analisi su richiesta alla **sorveglianza on-chain**: classificare i contratti
+nuovi per percorribilità reale, prima che arrivino i fondi. Restano aperti il
+**rescore temporizzato** del TVL (T+5m/1h/24h) e la calibrazione su un corpus reale
+etichettato (oggi l'harness gira su un corpus sintetico).
 
 Progetti affini da cui prendere spunto: [`docs/EXISTING_TOOLS.md`](docs/EXISTING_TOOLS.md).
 
