@@ -88,6 +88,16 @@ _BY_CLASS: dict[str, list[Invariant]] = {
             "fork: confronta reserves e balance dopo burn/skim/sync; reserves non devono superare i saldi.",
         ),
     ],
+    "erc721": [
+        Invariant(
+            "INV-721-NO-REENTRANT-MINT", "conio non rientrante", "erc721",
+            "il callback onERC721Received/onERC1155Received durante safeMint non deve poter "
+            "rientrare e coniare/claimare di nuovo (checks-effects-interactions + guard)",
+            "high", ["R14_CALLBACK_REENTRANCY_MINT"],
+            "fork: receiver malevolo che nel callback richiama safeMint/claim; deve revert o "
+            "comunque non coniare due volte. Rotto => double-mint (SolV-style).",
+        ),
+    ],
     "erc20": [
         Invariant(
             "INV-ERC20-SUPPLY-CONSERVED", "supply conservata",

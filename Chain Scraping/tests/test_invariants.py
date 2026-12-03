@@ -49,3 +49,8 @@ def test_bridge_mint_rules():
 def test_upgrade_rule_bridges_to_gate_invariant():
     ids = {i.id for i in invariants_confirming("R06_UNPROTECTED_UPGRADE")}
     assert "INV-UPGRADE-GATED" in ids
+
+
+def test_reentrancy_rule_bridges_to_invariant():
+    ids = {i.id for i in invariants_confirming("R14_CALLBACK_REENTRANCY_MINT")}
+    assert "INV-721-NO-REENTRANT-MINT" in ids

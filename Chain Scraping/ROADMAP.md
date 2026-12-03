@@ -23,8 +23,10 @@ pattern a rischio, **non esegue attacchi**. Ogni PoC va eseguito solo su fork/lo
 ### Regole access-control (fast path)
 R01 init non protetto · R03 delegatecall · R04 selfdestruct · R05 tx.origin ·
 R06 upgrade non protetto · R08 selfdestruct non protetto · R10 mint non protetto ·
-**R11 rate manipolabile via donation (inflation)**.
-Seguono proxy→implementazione (EIP-1967/1822/1167) e delega EIP-7702.
+**R11** donation/inflation · **R12** burn non protetto · **R13** oracle spot
+manipolabile · **R14** callback/reentrancy double-mint.
+Seguono proxy→implementazione (EIP-1967/1822/1167) e delega EIP-7702. Il bytecode
+viene ripulito dal trailer di metadata CBOR prima del disassemblaggio.
 
 ### Detector 2c — Donation/inflation (R11) — fatto (bytecode-only)
 - Scatta quando il **prezzo delle share è derivato dal saldo on-chain**
@@ -78,7 +80,7 @@ R11, il burn fattorizzato di R12 e la conferma delle mitigazioni).
 | oracle | Prezzo spot manipolabile (flash-loan) | consumer di prezzo (lending/vault) | **fatto** (R13 WATCH: getReserves/getAmountsOut senza TWAP/feed) |
 | gov | Governance-topology (admin key = TVL) | tutte (proxy/ownable) | **fatto** (`scout/enrich/governance.py` + `scout governance`) |
 | 2e | Invariant generator (template per classe) | vault/AMM/lending/stable/erc20 | **fatto** (`scout/fastpath/invariants.py` + `scout invariants`; ponte regola→invariante→PoC) |
-| 2a | Reentrancy/callback double-mint | vault con callback (SolV-style) | da fare |
+| 2a | Reentrancy/callback double-mint | vault/NFT con callback (SolV-style) | **fatto** (R14 WATCH: callback al destinatario in conio/claim senza guard; booster CEI) |
 | 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | **fatto in gran parte** (R06/R10/R12/R08 + governance-topology) |
 
 ### Motore dinamico (onesto)

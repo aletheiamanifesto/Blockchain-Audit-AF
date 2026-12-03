@@ -17,6 +17,7 @@ CALLER, ORIGIN, SSTORE, SLOAD = 0x33, 0x32, 0x55, 0x54
 DELEGATECALL, SELFDESTRUCT, CALLDATALOAD = 0xF4, 0xFF, 0x35
 ADDRESS, SELFBALANCE = 0x30, 0x47
 JUMP, JUMPI = 0x56, 0x57
+CALL = 0xF1
 
 # balanceOf(address): se chiamata con ADDRESS (self), il contratto legge il PROPRIO saldo
 _BALANCEOF = b"\x70\xa0\x82\x31"
@@ -84,6 +85,25 @@ _FEED_SELECTORS = {
     0xFEAF968C: "latestRoundData()",
     0x50D25BCD: "latestAnswer()",
 }
+
+# --- reentrancy / callback double-mint (SolV-style) ------------------------ #
+# funzioni di conio/claim il cui corpo, se fa un callback al destinatario prima di
+# aggiornare lo stato, e' rientrabile per coniare/claimare due volte.
+MINT_CLAIM_SELECTORS = {
+    **MINT_SELECTORS,
+    0xA1448194: "safeMint(address,uint256)",
+    0x40D097C3: "safeMint(address)",
+    0x4E71D92D: "claim()",
+    0x379607F5: "claim(uint256)",
+}
+# hook che il contratto INVOCA sul destinatario (callback a codice non fidato)
+_RECEIVER_CALLBACKS = {
+    0x150B7A02: "onERC721Received",
+    0xF23A6E61: "onERC1155Received",
+    0xBC197C81: "onERC1155BatchReceived",
+    0x0023DE29: "tokensReceived",  # ERC777
+}
+_REENTRANCY_ERR = b"\x3e\xe5\xae\xb5"  # OZ v5 ReentrancyGuardReentrantCall()
 
 
 @dataclass
@@ -412,6 +432,64 @@ def r13_spot_price_oracle(ctx: RuleContext) -> Signal | None:
     )
 
 
+def _has_reentrancy_guard(d: Disassembly) -> bool:
+    """Guard di reentrancy rilevabile: error OZ v5 (PUSH4) o la stringa OZ v4 nel codice."""
+    if any(o.op == PUSH4 and o.data == _REENTRANCY_ERR for o in d.ops):
+        return True
+    return b"ReentrancyGuard" in d.code
+
+
+def _cei_violation_in(d: Disassembly, start: int, end: int) -> bool:
+    """Checks-Effects-Interactions violato: una SSTORE (effetto) DOPO una CALL
+    (interazione) nel corpo [start,end). Approssimazione per offset, non per CFG."""
+    call_off = next((o.offset for o in d.ops if o.op == CALL and start <= o.offset < end), None)
+    if call_off is None:
+        return False
+    return any(o.op == SSTORE and call_off < o.offset < end for o in d.ops)
+
+
+def r14_callback_reentrancy_mint(ctx: RuleContext) -> Signal | None:
+    """Conio/claim che invoca un callback sul DESTINATARIO (onERC721Received,
+    onERC1155Received, tokensReceived) senza reentrancy guard => il destinatario
+    puo' rientrare e coniare/claimare due volte (SolV-style double-mint).
+
+    Segnale WATCH: la rientranza effettiva va confermata su fork. Alza la confidence
+    se vede anche la violazione CEI (SSTORE dopo CALL) in un corpo di conio.
+    """
+    d = ctx.disasm
+    mint_fns = [MINT_CLAIM_SELECTORS[s] for s in d.functions if s in MINT_CLAIM_SELECTORS]
+    if not mint_fns:
+        return None
+    callbacks = [name for sel, name in _RECEIVER_CALLBACKS.items() if _calls_external(d, sel)]
+    if not callbacks:
+        return None
+    if _has_reentrancy_guard(d):
+        return None  # guard presente: non segnalo
+    cei = False
+    cei_fn = None
+    for s in d.functions:
+        if s in MINT_CLAIM_SELECTORS:
+            b = d.functions[s]
+            if _cei_violation_in(d, b[0], b[1]):
+                cei, cei_fn = True, MINT_CLAIM_SELECTORS[s]
+                break
+    return Signal(
+        rule_id="R14_CALLBACK_REENTRANCY_MINT",
+        severity=Severity.MEDIUM,
+        confidence=round(0.45 + (0.10 if cei else 0.0), 2),
+        title="callback al destinatario in conio/claim senza reentrancy guard: possibile double-mint",
+        function=cei_fn or (mint_fns[0] if mint_fns else None),
+        evidence={
+            "mint_functions": mint_fns[:5],
+            "receiver_callbacks": callbacks,
+            "reentrancy_guard": False,
+            "cei_violation": cei,
+            "cei_function": cei_fn,
+            "note": "confermare su fork: rientranza durante il callback per coniare/claimare due volte",
+        },
+    )
+
+
 RULES = (
     r01_unprotected_init,
     r03_delegatecall,
@@ -423,6 +501,7 @@ RULES = (
     r11_donation_manipulable_rate,
     r12_unprotected_burn,
     r13_spot_price_oracle,
+    r14_callback_reentrancy_mint,
 )
 
 
