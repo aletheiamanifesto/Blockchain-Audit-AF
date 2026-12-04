@@ -50,6 +50,20 @@ UPGRADE_SELECTORS = {
     0x3659CFE6: "upgradeTo(address)",
     0x4F1EF286: "upgradeToAndCall(address,bytes)",
 }
+# firma ERC-1822: proxiableUUID() e' esposta SOLO da un'implementazione UUPS standard
+# (OZ UUPSUpgradeable). La sua presenza dice che l'autorizzazione di upgrade/init e'
+# il pattern UUPS: _authorizeUpgrade() e il modifier `initializer` sono funzioni
+# interne FATTORIZZATE FUORI dal range shallow del selettore -> il nostro scan a
+# bytecode non le vede (CALLER assente dal corpo). E' il falso positivo sistematico
+# misurato dal vivo (R06/R01 su UUPS): in questo contesto NON si grida takeover, si
+# DECLASSA a segnale di routing e si demanda la conferma al deep stage (source/fork).
+# Verificato: i veri open-upgrade/open-init del corpus NON espongono proxiableUUID.
+_UUPS_PROXIABLE_UUID = 0x52D1902D
+
+
+def _is_uups_context(ctx: "RuleContext") -> bool:
+    """True se il codice analizzato espone proxiableUUID() (firma UUPS/ERC-1822)."""
+    return _UUPS_PROXIABLE_UUID in ctx.disasm.functions
 # funzioni che EMETTONO token (mint)
 MINT_SELECTORS = {
     0x40C10F19: "mint(address,uint256)",
@@ -127,6 +141,22 @@ def r01_unprotected_init(ctx: RuleContext) -> Signal | None:
             hits.append(INITIALIZERS[selector])
     if not hits:
         return None
+    if _is_uups_context(ctx):
+        # impl UUPS: il guard e' il modifier OZ `initializer` (controlla un flag di
+        # storage, non CALLER) -> declassato a MEDIUM/routing, conferma al deep stage.
+        return Signal(
+            rule_id="R01_UNPROTECTED_INIT",
+            severity=Severity.MEDIUM,
+            confidence=0.40,
+            title="initialize() senza CALLER ma firma UUPS presente: guard `initializer` "
+                  "atteso fuori dal range shallow (declassato, conferma al deep stage)",
+            function=hits[0],
+            evidence={
+                "functions": hits, "writes_storage": True, "reads_caller": False,
+                "uups_context": True, "declassed": True,
+                "proxy_kind": ctx.proxy.kind if ctx.proxy else None,
+            },
+        )
     confidence = 0.62 + (0.14 if ctx.proxy else 0.0) + (0.06 if not ctx.verified else 0.0)
     return Signal(
         rule_id="R01_UNPROTECTED_INIT",
@@ -215,6 +245,22 @@ def r06_unprotected_upgrade(ctx: RuleContext) -> Signal | None:
     ]
     if not hits:
         return None
+    if _is_uups_context(ctx):
+        # impl UUPS standard: il guard e' `_authorizeUpgrade()`, funzione interna
+        # fattorizzata fuori dal range dell'upgrade -> CALLER assente dal corpo e' atteso,
+        # non e' prova di upgrade aperto. Declassato a MEDIUM/routing; il deep stage
+        # (source/sonda eth_call da mittente casuale) conferma o smentisce.
+        return Signal(
+            rule_id="R06_UNPROTECTED_UPGRADE",
+            severity=Severity.MEDIUM,
+            confidence=0.40,
+            title="upgrade senza CALLER ma firma UUPS/ERC-1822 presente: guard "
+                  "`_authorizeUpgrade` atteso fuori dal range shallow (declassato, "
+                  "conferma al deep stage)",
+            function=hits[0],
+            evidence={"functions": hits, "reads_caller": False,
+                      "uups_context": True, "declassed": True},
+        )
     confidence = 0.60 + (0.06 if not ctx.verified else 0.0)
     return Signal(
         rule_id="R06_UNPROTECTED_UPGRADE",

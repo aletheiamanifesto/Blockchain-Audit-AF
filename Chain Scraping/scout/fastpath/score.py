@@ -129,7 +129,14 @@ def bucket_for(value: float, signals: list[Signal]) -> Bucket:
     # regole di takeover (chiunque prende il controllo / il codice e' sostituibile):
     # la pericolosita' e' intrinseca -> mai sotto DEEP, anche a fondi zero; ALERT se
     # il punteggio di vulnerabilita' e' alto. Non dipende dal TVL.
-    if any(s.rule_id in ALWAYS_ALERT_RULES for s in signals):
+    # Un segnale di takeover DECLASSATO (es. R06/R01 in contesto UUPS, dove il guard
+    # e' fattorizzato fuori dal range shallow) non impone il pavimento: e' un falso
+    # positivo sistematico del fast-path, confermabile solo al deep stage. Scorre per
+    # valore come gli altri. Un takeover NON declassato tiene il pavimento (>=DEEP).
+    if any(
+        s.rule_id in ALWAYS_ALERT_RULES and not (s.evidence or {}).get("declassed")
+        for s in signals
+    ):
         return Bucket.ALERT if value >= 50.0 else Bucket.DEEP
     for threshold, bucket in BUCKETS:
         if value < threshold:

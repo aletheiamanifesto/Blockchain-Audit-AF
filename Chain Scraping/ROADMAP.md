@@ -37,6 +37,23 @@ manipolabile · **R14** callback/reentrancy double-mint.
 Seguono proxy→implementazione (EIP-1967/1822/1167) e delega EIP-7702. Il bytecode
 viene ripulito dal trailer di metadata CBOR prima del disassemblaggio.
 
+**Declass UUPS (R06/R01) — fatto.** Misurato dal vivo su **1.264 contratti appena nati**
+(Base/Ethereum/Polygon, watch real-time): **0 eligible**, ma un falso positivo *sistematico*
+in testa alla coda — `R06_UNPROTECTED_UPGRADE` (×142) e `R01_UNPROTECTED_INIT` su
+implementazioni **UUPS**. Causa: lo scan a range-shallow non vede `_authorizeUpgrade()` /
+il modifier `initializer` perché sono funzioni interne *fattorizzate fuori* dal range del
+selettore → CALLER assente dal corpo. Fix: quando il codice espone `proxiableUUID()`
+(`0x52D1902D`, firma ERC-1822 esposta solo da un'impl UUPS standard) R06/R01 vengono
+**declassate** (severity MEDIUM, confidence 0.40, `evidence.declassed=True`) e **non impongono
+più il pavimento `ALWAYS_ALERT`** (`score.bucket_for`): scorrono per valore come gli altri.
+Non si sopprime il finding (il recall su un vero UUPS aperto resta, confermabile al deep
+stage con la sonda `eth_call` da mittente casuale). Verificato: i due positivi del corpus
+(`pos_unprotected_upgrade` 93.7, `pos_unprotected_init` 88.0) **non** espongono proxiableUUID
+→ restano critical/eligible (recall takeover invariato 3/4, **FP=0/1000**); gli impl UUPS reali
+che davano alert 88.54/60.91 ora escono **noise** (19.0/15.5). Limite onesto: l'account
+ERC-6551 (`initialize()` aperto *by design*, controllo via proprietà dell'NFT) non espone
+proxiableUUID → resta demandato allo stage source (che lo identifica come `AccountProxy`).
+
 ### Detector 2c — Donation/inflation (R11) — fatto (bytecode-only)
 - Scatta quando il **prezzo delle share è derivato dal saldo on-chain**
   (`balanceOf(address(this))`/`SELFBALANCE`) **raggiungibile dal corpo** di una
