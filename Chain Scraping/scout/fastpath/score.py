@@ -77,10 +77,10 @@ class ScoreInput:
     age_seconds: float = 0.0
     family_seen_count: int = 0
     known_safe_implementation: bool = False
-    value_capability: float = 1.0
+    value_profile_factor: float = 1.0
     """Amplificatore d'impatto dedotto dal CODICE (cosa il contratto sa fare col
     valore: token/custodia/defi). >= 1.0. Usato col massimo tra questo e il TVL."""
-    capability_label: str = ""
+    value_profile_label: str = ""
 
 
 def pattern_score(signals: list[Signal]) -> float:
@@ -129,7 +129,14 @@ def bucket_for(value: float, signals: list[Signal]) -> Bucket:
     # regole di takeover (chiunque prende il controllo / il codice e' sostituibile):
     # la pericolosita' e' intrinseca -> mai sotto DEEP, anche a fondi zero; ALERT se
     # il punteggio di vulnerabilita' e' alto. Non dipende dal TVL.
-    if any(s.rule_id in ALWAYS_ALERT_RULES for s in signals):
+    # Un segnale di takeover DECLASSATO (es. R06/R01 in contesto UUPS, dove il guard
+    # e' fattorizzato fuori dal range shallow) non impone il pavimento: e' un falso
+    # positivo sistematico del fast-path, confermabile solo al deep stage. Scorre per
+    # valore come gli altri. Un takeover NON declassato tiene il pavimento (>=DEEP).
+    if any(
+        s.rule_id in ALWAYS_ALERT_RULES and not (s.evidence or {}).get("declassed")
+        for s in signals
+    ):
         return Bucket.ALERT if value >= 50.0 else Bucket.DEEP
     for threshold, bucket in BUCKETS:
         if value < threshold:
@@ -140,12 +147,12 @@ def bucket_for(value: float, signals: list[Signal]) -> Bucket:
 def score_finding(inp: ScoreInput) -> Score:
     pat = pattern_score(inp.signals)
     tvl = tvl_factor(inp.tvl_usd)
-    cap = max(1.0, inp.value_capability)
-    # impatto = il massimo tra valore REALE (TVL) e POTENZIALE (capability dal codice):
+    cap = max(1.0, inp.value_profile_factor)
+    # impatto = il massimo tra valore REALE (TVL) e POTENZIALE (value_profile dal codice):
     # un vault vuoto ma fatto per custodire fondi amplifica gia' ora.
     amp = max(tvl, cap)
     if amp == cap and cap > tvl:
-        amp_note = f"capability: {inp.capability_label or 'codice di valore'} (x{cap})"
+        amp_note = f"value_profile: {inp.value_profile_label or 'codice di valore'} (x{cap})"
     else:
         amp_note = f"TVL ${inp.tvl_usd:,.0f} (x{tvl})"
     expl = EXPLOITABILITY.get(inp.exploitability, 1.0)

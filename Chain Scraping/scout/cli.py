@@ -34,6 +34,26 @@ def _writer(path: Path):
     return handle, write
 
 
+def _make_store_sink():
+    """Sink che persiste nello store (SCOUT_STORE) e, se REDIS_URL c'e', emette su Redis."""
+    import os
+
+    from scout.emit import RedisSink, store_sink
+    from scout.store import Repo, make_engine
+
+    repo = Repo(make_engine())
+    repo.create_all()  # no-op se lo schema c'e' gia' (dev/sqlite; in prod usa alembic)
+    sink = dedup = None
+    redis_url = os.getenv("REDIS_URL")
+    if redis_url:
+        import redis as _redis
+        client = _redis.Redis.from_url(redis_url)
+        sink = RedisSink(client)
+        sink.ensure_group()
+        dedup = client
+    return store_sink(repo, sink=sink, dedup_client=dedup)
+
+
 def _print_scan_stats(cfg: ChainConfig, start: int, end: int, stats, out: str) -> None:
     print(f"chain            {cfg.name} (id {cfg.id})")
     print(f"range            {start}..{end}  ({stats.blocks} blocchi, {stats.errors} errori)")
@@ -56,7 +76,7 @@ async def _run_backfill(args: argparse.Namespace) -> int:
     if args.rpc:
         cfg = ChainConfig(**{**cfg.__dict__, "rpc_url": args.rpc})
 
-    # sink: scrittura su file + (opzionale) deep stage inline
+    # sink: scrittura su file + (opzionale) deep stage inline + (opzionale) store/emit
     sink = None
     handle = None
     if args.emit or args.deep:
@@ -71,6 +91,15 @@ async def _run_backfill(args: argparse.Namespace) -> int:
             sink = deep_sink(dcfg, write)
         else:
             sink = write
+
+    if getattr(args, "store", False):
+        persist = _make_store_sink()
+        prev = sink
+        async def _tee(finding):           # scrive sia su file (se attivo) sia nello store
+            if prev is not None:
+                await prev(finding)
+            await persist(finding)
+        sink = _tee
 
     chain = EvmChain(cfg)
     try:
@@ -87,6 +116,47 @@ async def _run_backfill(args: argparse.Namespace) -> int:
         await chain.aclose()
 
     _print_scan_stats(cfg, start, end, stats, args.out if (args.emit or args.deep) else "(nessun file)")
+    return 0
+
+
+def _run_calibrate(args: argparse.Namespace) -> int:
+    """Ricalibra la confidence per-regola dagli esiti REALI (feedback nello store).
+
+    Job periodico (es. settimanale via cron): TP/(TP+FP) per regola, con guardia sui
+    campioni scarsi (insufficient) -> niente confidence inventata."""
+    import json as _json
+
+    from scout.calibration import calibration_report
+    from scout.store import Repo, make_engine
+
+    repo = Repo(make_engine())
+    repo.create_all()
+    records = repo.feedback_with_rules()
+    report = calibration_report(records, min_samples=args.min_samples)
+
+    if args.json:
+        print(_json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
+    print(f"campioni totali  {report['total_samples']}  (min {report['min_samples']})"
+          f"{'  -- INSUFFICIENTI' if report['insufficient'] else ''}")
+    if not report["rules"]:
+        print("nessun feedback ancora: niente da calibrare (confidence non inventata).")
+        return 0
+    print(f"{'regola':32} {'tp':>4} {'fp':>4} {'n':>4} {'prec':>6}  confidence")
+    for rule, r in report["rules"].items():
+        p = f"{r['precision']:.2f}" if r["precision"] is not None else "  -"
+        flag = "  (insufficiente)" if r["insufficient"] else ""
+        print(f"{rule:32} {r['tp']:>4} {r['fp']:>4} {r['sample_size']:>4} {p:>6}  {r['confidence']}{flag}")
+    return 0
+
+
+def _run_serve(args: argparse.Namespace) -> int:
+    """Avvia l'API di lettura (store da SCOUT_STORE). Sola lettura sui finding."""
+    import uvicorn
+
+    from scout.api.app import create_app
+
+    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="info")
     return 0
 
 
@@ -148,6 +218,151 @@ def _run_tvl(args: argparse.Namespace) -> int:
                 print(f"  - {a.symbol or a.token}: {a.amount}  -> {usd}")
         else:
             print("asset:       nessuno (contratto vuoto)")
+        return 0
+
+    return asyncio.run(go())
+
+
+def _run_invariants(args: argparse.Namespace) -> int:
+    """Genera gli invarianti da verificare per un contratto (classe + capability)."""
+    from scout.chains.rpc import JsonRpc
+    from scout.fastpath.classify import classify
+    from scout.fastpath.disasm import Disassembly
+    from scout.fastpath.invariants import invariants_for
+    from scout.fastpath.rules import RuleContext, run_rules
+
+    rpc_url = args.rpc or CHAINS[args.chain].rpc_url
+
+    async def go() -> int:
+        async with JsonRpc(rpc_url) as rpc:
+            code = await rpc.call("eth_getCode", [args.address, "latest"])
+        if not code or code == "0x":
+            print("nessun codice all'indirizzo (EOA/proxy vuoto)")
+            return 1
+        d = Disassembly.build(bytes.fromhex(code[2:]))
+        klass = classify(set(d.functions.keys()))
+        cat = klass.primary if klass.primary != "unknown" else None
+        fired = {s.rule_id for s in run_rules(RuleContext(disasm=d, category=cat, category_tags=klass.tags))}
+        invs = invariants_for(klass)
+        print(f"target     {args.address}")
+        print(f"classe     {klass.primary}  tags={klass.tags}  cap={klass.capabilities}")
+        print(f"regole     {sorted(fired) or '-'}")
+        print(f"invarianti ({len(invs)}):")
+        for i in invs:
+            confd = [r for r in i.confirms if r in fired]
+            mark = "  <== DA VERIFICARE SUBITO (regola scattata: %s)" % ",".join(confd) if confd else ""
+            print(f"  [{i.violated_severity:8}] {i.id}: {i.expression}{mark}")
+            print(f"             harness: {i.harness}")
+        return 0
+
+    return asyncio.run(go())
+
+
+def _run_governance(args: argparse.Namespace) -> int:
+    """Topologia di governance: chi tiene la chiave admin e con quali vincoli."""
+    from scout.chains.rpc import JsonRpc
+    from scout.enrich.governance import analyze_governance
+
+    rpc_url = args.rpc or CHAINS[args.chain].rpc_url
+
+    async def go() -> int:
+        async with JsonRpc(rpc_url) as rpc:
+            t = await analyze_governance(rpc, args.address)
+        print(f"target       {t.target}")
+        print(f"upgradeable  {t.upgradeable}")
+        print(f"admin        {t.admin}  (via {t.admin_source})")
+        print(f"tipo admin   {t.admin_kind}", end="")
+        if t.admin_kind == "gnosis_safe":
+            print(f"  soglia {t.safe_threshold}-of-{t.safe_owners}", end="")
+        if t.timelock_delay_s is not None:
+            print(f"  timelock delay {t.timelock_delay_s}s", end="")
+        print()
+        print(f"RISCHIO      {t.risk.upper()}")
+        for r in t.reasons:
+            print(f"  - {r}")
+        return 0
+
+    return asyncio.run(go())
+
+
+def _run_allowance(args: argparse.Namespace) -> int:
+    """Esposizione da allowance (lato vittima): chi ha un'approvazione viva verso uno
+    spender segnalato drenabile. Read-only: legge log + allowance() fresche, non drena."""
+    from scout.enrich.allowance import scan_spender_exposure
+
+    async def go() -> int:
+        cfg = CHAINS[args.chain]
+        chain = EvmChain(cfg)
+        try:
+            head = await chain.head()
+            frm = args.from_block if args.from_block is not None else max(0, head - args.window)
+            to = args.to_block
+            rules = [r.strip() for r in (args.rule or "").split(",") if r.strip()]
+            rep = await scan_spender_exposure(
+                chain, args.spender, frm, to,
+                include_permit2=not args.no_permit2, spender_rule_ids=rules,
+            )
+        finally:
+            await chain.aclose()
+        print(f"spender      {rep.spender}")
+        print(f"chain        {cfg.name} (id {rep.chain_id})   blocchi {rep.from_block}..{rep.to_block}")
+        print(f"RISCHIO      {rep.risk.upper()}")
+        for r in rep.risk_reasons:
+            print(f"  - {r}")
+        print(f"owner esposti {rep.victims}  (illimitate: {rep.unlimited_count})  "
+              f"non verificabili: {rep.unverifiable}  permit2 scaduti: {rep.expired_permit2}")
+        if not rep.scanned_ok:
+            print(f"scan PARZIALE: {len(rep.gaps)} range non recuperati -> i conteggi sono un floor")
+        if rep.exposures:
+            print("esposizioni (prime 20):")
+            for e in rep.exposures[:20]:
+                amt = "TUTTI i token" if e.amount < 0 else ("illimitata" if e.unlimited else str(e.amount))
+                exp = f"  scade@{e.expiration}" if e.expiration else ""
+                print(f"  - [{e.kind:8}] owner {e.owner}  token {e.token}  -> {amt}{exp}")
+        print("caveat:")
+        for c in rep.caveats:
+            print(f"  ! {c}")
+        print(f"copertura: {rep.coverage_note}")
+        return 0
+
+    return asyncio.run(go())
+
+
+def _run_source(args: argparse.Namespace) -> int:
+    """Source ingestion via Sourcify: verifica, risolve i proxy (custom inclusi), ABI/storage."""
+    from scout.ingest.source import fetch_source_http
+
+    chain_id = args.chain_id
+    if chain_id is None:
+        chain_id = CHAINS[args.chain].id if args.chain in CHAINS else 1
+
+    async def go() -> int:
+        bundle = await fetch_source_http(args.address, chain_id=chain_id, base=args.base,
+                                         with_sources=args.rules)
+        if bundle is None:
+            print(f"{args.address} (chain {chain_id}): NON verificato su Sourcify")
+            return 1
+        print(f"indirizzo    {bundle.address}  (chain {chain_id})")
+        print(f"verificato   {bundle.verified}   provider: {bundle.provider}")
+        print(f"contratto    {bundle.contract_name}   compiler: {bundle.compiler}")
+        print(f"proxy        {bundle.is_proxy}" + (f"  tipo: {bundle.proxy_type}" if bundle.is_proxy else ""))
+        for i in bundle.impl_addresses:
+            print(f"  -> impl    {i}")
+        print(f"ABI          {len(bundle.selectors)} funzioni")
+        print(f"storage      {len(bundle.storage)} variabili")
+        if args.rules:
+            from scout.enrich.source_rules import analyze_source
+            from scout.fastpath.invariants import invariants_confirming
+            sigs = analyze_source(bundle)
+            print(f"segnali source-grade ({len(sigs)}):")
+            for s in sigs:
+                print(f"  [{s.severity:6}] {s.rule_id} conf={s.confidence} :: {s.title}")
+                print(f"           funzione: {s.evidence.get('function')}")
+                invs = [i.id for i in invariants_confirming(s.rule_id)]
+                if invs:
+                    print(f"           invarianti da verificare: {', '.join(invs)}")
+            if not sigs:
+                print("  (nessuno)")
         return 0
 
     return asyncio.run(go())
@@ -260,6 +475,13 @@ async def _run_watch(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_backtest(args: argparse.Namespace) -> int:
+    from scout.backtest import format_report, run
+
+    print(format_report(run()))
+    return 0
+
+
 def _run_add_chain(args: argparse.Namespace) -> int:
     """Aggancia una chain EVM nuova: sonda l'RPC e la scrive nel registro."""
     async def go() -> int:
@@ -294,6 +516,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--rpc", default=None)
     b.add_argument("--out", default="out/findings.jsonl")
     b.add_argument("--emit", action="store_true", help="scrive i finding su file")
+    b.add_argument("--store", action="store_true",
+                   help="persiste i finding nello store (SCOUT_STORE) e li emette su Redis se REDIS_URL e' settato")
     b.add_argument("--discover", choices=["direct", "logs"], default="logs",
                    help="direct = solo creazioni top-level; logs = anche factory (default)")
     b.add_argument("--concurrency", type=int, default=6,
@@ -305,6 +529,17 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--deep-static", action="store_true",
                    help="deep stage solo statica+piano (niente LLM/PoC)")
     b.set_defaults(func=lambda a: asyncio.run(_run_backfill(a)))
+
+    cal = sub.add_parser("calibrate", help="ricalibra la confidence per-regola dai feedback reali nello store")
+    cal.add_argument("--min-samples", dest="min_samples", type=int, default=5,
+                     help="sotto questa soglia la regola e' 'insufficiente' (confidence non promossa)")
+    cal.add_argument("--json", action="store_true", help="output JSON")
+    cal.set_defaults(func=_run_calibrate)
+
+    sv = sub.add_parser("serve", help="avvia l'API di lettura dei finding (FastAPI/uvicorn)")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.set_defaults(func=_run_serve)
 
     d = sub.add_parser("deep", help="arricchisce un jsonl di finding col deep stage (offline)")
     d.add_argument("--in", dest="inp", required=True, help="findings.jsonl prodotto dal fast path")
@@ -357,6 +592,40 @@ def main(argv: list[str] | None = None) -> int:
     ac.add_argument("--confirmations", type=int, default=5)
     ac.add_argument("--block-time", dest="block_time", type=float, default=0.5)
     ac.set_defaults(func=_run_add_chain)
+
+    bt = sub.add_parser("backtest", help="replay di calibrazione sul corpus reale (recall@soglia, FP/1000)")
+    bt.set_defaults(func=_run_backtest)
+
+    g = sub.add_parser("governance", help="topologia di governance: chi tiene la chiave admin (EOA/multisig/timelock)")
+    g.add_argument("address", help="indirizzo del contratto/proxy da analizzare")
+    g.add_argument("--chain", default="ethereum", help="chain del registro (default: ethereum)")
+    g.add_argument("--rpc", default=None, help="URL RPC ad-hoc (scavalca --chain)")
+    g.set_defaults(func=_run_governance)
+
+    iv = sub.add_parser("invariants", help="genera gli invarianti da verificare (per classe + capability)")
+    iv.add_argument("address", help="indirizzo del contratto da classificare")
+    iv.add_argument("--chain", default="ethereum", help="chain del registro (default: ethereum)")
+    iv.add_argument("--rpc", default=None, help="URL RPC ad-hoc (scavalca --chain)")
+    iv.set_defaults(func=_run_invariants)
+
+    al = sub.add_parser("allowance", help="esposizione da allowance (lato vittima): chi e' esposto a uno spender drenabile")
+    al.add_argument("spender", help="indirizzo dello spender (contratto segnalato R15/R16)")
+    al.add_argument("--chain", default="ethereum", choices=sorted(CHAINS))
+    al.add_argument("--from", dest="from_block", type=int, default=None, help="blocco iniziale (default: head-window)")
+    al.add_argument("--to", dest="to_block", type=int, default=None, help="blocco finale (default: head)")
+    al.add_argument("--window", type=int, default=50000, help="blocchi dietro la testa se --from assente")
+    al.add_argument("--no-permit2", dest="no_permit2", action="store_true", help="salta lo scan Permit2")
+    al.add_argument("--rule", default=None, help="rule_id dello spender, separati da virgola (es. R16_ALLOWANCE_SWEEP)")
+    al.set_defaults(func=_run_allowance)
+
+    sc = sub.add_parser("source", help="source ingestion via Sourcify: verifica, risolve i proxy (custom inclusi), ABI/storage")
+    sc.add_argument("address", help="indirizzo del contratto/proxy")
+    sc.add_argument("--chain", default="ethereum", help="chain del registro, per derivare il chainId (default: ethereum)")
+    sc.add_argument("--chain-id", dest="chain_id", type=int, default=None, help="chainId esplicito (scavalca --chain)")
+    sc.add_argument("--base", default="https://sourcify.dev/server", help="base URL del server Sourcify")
+    sc.add_argument("--rules", action="store_true",
+                    help="esegue i matcher source-grade (S-R11 cToken donation, S-R10/R12 mint/burn non protetti)")
+    sc.set_defaults(func=_run_source)
 
     args = p.parse_args(argv)
     return args.func(args)

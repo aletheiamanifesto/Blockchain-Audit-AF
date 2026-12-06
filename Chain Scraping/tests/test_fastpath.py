@@ -201,6 +201,37 @@ def test_always_alert_override():
     assert s.value >= 55 and s.bucket.value == "alert"
 
 
+def _sig_ev(rule: str, sev: Severity, conf: float, **evidence) -> Signal:
+    return Signal(rule_id=rule, severity=sev, confidence=conf, title="t", evidence=evidence)
+
+
+def test_declassed_takeover_does_not_floor_bucket():
+    # R06 declassato (contesto UUPS) + R03: non deve finire in alert/deep solo perche'
+    # e' un rule_id di takeover; scorre per valore. pattern = 35*0.55 + 0.25*(35*0.40)
+    # = 19.25 + 3.5 = 22.75 -> noise.
+    s = score_finding(
+        ScoreInput(
+            signals=[
+                _sig_ev("R06_UNPROTECTED_UPGRADE", Severity.MEDIUM, 0.40, declassed=True),
+                _sig("R03_DELEGATECALL", Severity.MEDIUM, 0.55),
+            ],
+            tvl_usd=0, tvl_confidence="none", age_seconds=30,
+        )
+    )
+    assert s.bucket.value == "noise" and s.value < 30
+
+
+def test_non_declassed_takeover_still_floors_bucket():
+    # stesso R06 ma NON declassato (vero open-upgrade): il pavimento resta (>=deep).
+    s = score_finding(
+        ScoreInput(
+            signals=[_sig("R06_UNPROTECTED_UPGRADE", Severity.CRITICAL, 0.66)],
+            tvl_usd=0, tvl_confidence="none", age_seconds=30,
+        )
+    )
+    assert s.bucket.value in ("deep", "alert")
+
+
 def test_empty_but_exploitable_is_not_noise():
     # contratto ANCORA VUOTO ma scippabile (chiunque diventa owner): la pericolosita'
     # e' intrinseca -> non deve finire in NOISE solo perche' il TVL e' 0.

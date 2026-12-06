@@ -84,6 +84,42 @@ def precision_by_rule(records: list[dict]) -> dict[str, RulePrecision]:
     return {rule: RulePrecision(rule, tp, fp) for rule, (tp, fp) in agg.items()}
 
 
+_SEV_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
+
+
+def primary_rule_from_signals(signals: list[dict]) -> str | None:
+    """Regola primaria di un finding = quella a severita' massima (come il pipeline).
+    Serve a risolvere il rule_id del feedback, che arriva per finding, non per regola."""
+    if not signals:
+        return None
+    return max(signals, key=lambda s: _SEV_RANK.get(s.get("severity", "info"), 0)).get("rule_id")
+
+
+def calibration_report(records: list[dict], min_samples: int = 5) -> dict:
+    """Report di calibrazione da esiti REALI. `records`: [{rule_id, decision, ...}].
+
+    Per ogni regola: tp, fp, n (sample_size), precision, confidence, insufficient
+    (n < min_samples -> la confidence NON viene promossa e lo si dichiara, invece di
+    inventare un valore). Include il totale dei campioni e un flag globale insufficient.
+    """
+    prec = precision_by_rule(records)
+    rules: dict[str, dict] = {}
+    for rule, rp in sorted(prec.items()):
+        conf = confidence_from_precision(rp.precision, rp.n, min_samples)
+        rules[rule] = {
+            "tp": rp.tp, "fp": rp.fp, "sample_size": rp.n,
+            "precision": rp.precision, "confidence": conf.value,
+            "insufficient": rp.n < min_samples,
+        }
+    total = sum(rp.n for rp in prec.values())
+    return {
+        "min_samples": min_samples,
+        "total_samples": total,
+        "insufficient": total < min_samples,
+        "rules": rules,
+    }
+
+
 class FeedbackStore:
     """JSONL append-only di record {finding_id, rule_id, decision, outcome, notes}."""
 

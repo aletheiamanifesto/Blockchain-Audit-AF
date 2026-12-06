@@ -1,4 +1,4 @@
-"""Value-capability: cosa il contratto *sa fare col valore*, dedotto dal bytecode.
+"""Value-profile: cosa il contratto *sa fare col valore*, dedotto dal bytecode.
 
 Il potenziale di essere un bersaglio non dipende dai soldi presenti, ma da cosa il
 codice e' PROGETTATO per fare: custodire fondi, muoverli, mintare, scambiare. Un
@@ -6,7 +6,7 @@ vault vuoto ma fatto per ricevere depositi e' gia' un bersaglio; un contratto di
 pura logica senza funzioni di valore, molto meno.
 
 Deterministico: guarda i selettori di funzione presenti nel dispatcher (stesso
-bytecode => stessa capability). E' un AMPLIFICATORE di priorita' (>= 1.0), mai una
+bytecode => stesso value-profile). E' un AMPLIFICATORE di priorita' (>= 1.0), mai una
 penalita': affianca il TVL reale come proxy d'impatto, da usare col massimo dei due.
 """
 
@@ -47,7 +47,7 @@ DEFI = {
 
 
 @dataclass(frozen=True)
-class Capability:
+class ValueProfile:
     factor: float                      # amplificatore >= 1.0
     labels: tuple[str, ...] = ()        # etichette leggibili (token, custodia, ...)
 
@@ -60,7 +60,7 @@ def _present(selectors: set[int], table: dict[int, str]) -> list[str]:
     return [name for sel, name in table.items() if sel in selectors]
 
 
-def detect_capability(disasm: Disassembly) -> Capability:
+def detect_value_profile(disasm: Disassembly) -> ValueProfile:
     sels = set(disasm.functions)
     labels: list[str] = []
     factor = 1.0
@@ -84,4 +84,4 @@ def detect_capability(disasm: Disassembly) -> Capability:
         factor = max(factor, 1.40)
         labels.append("defi")
 
-    return Capability(factor=round(min(factor, 1.45), 2), labels=tuple(labels))
+    return ValueProfile(factor=round(min(factor, 1.45), 2), labels=tuple(labels))

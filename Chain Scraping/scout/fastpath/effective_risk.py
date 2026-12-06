@@ -1,7 +1,7 @@
 """Popolamento di `effective_risk` dal path di analisi PURO (zero I/O).
 
 Qui si riempiono solo i campi deducibili da cio' che e' gia' in mano:
-disasm (range di funzione), signals (regole scattate), capability (selettori di
+disasm (range di funzione), signals (regole scattate), value_profile (selettori di
 valore), proxy e tvl. `atomicity` e `guards.active` dipendono dalla simulazione
 su fork: restano `null` e li popola il deep stage (lazy, cache), mai qui.
 
@@ -32,7 +32,7 @@ from scout.contract.schema import (
 )
 from scout.contract.schema import ProxyInfo
 from scout.contract.effective_risk_config import CONFIG, EffectiveRiskConfig
-from scout.fastpath.capability import Capability
+from scout.fastpath.value_profile import ValueProfile
 from scout.fastpath.disasm import Disassembly
 
 # regole che scattano PERCHE' una funzione non protegge l'accesso (non legge CALLER):
@@ -42,6 +42,7 @@ _UNPROTECTED_RULES = {
     "R06_UNPROTECTED_UPGRADE",
     "R08_UNPROTECTED_SELFDESTRUCT",
     "R10_UNPROTECTED_MINT",
+    "R12_UNPROTECTED_BURN",
 }
 
 # selettori di guardie rilevabili staticamente (presenza, NON stato attivo)
@@ -118,7 +119,7 @@ def _scope(sig: Signal | None, disasm: Disassembly) -> ReachScope:
 def populate_static(
     signals: list[Signal],
     disasm: Disassembly,
-    capability: Capability,
+    value_profile: ValueProfile,
     tvl: Tvl,
     block: int,
     proxy: ProxyInfo | None = None,
@@ -146,9 +147,9 @@ def populate_static(
 
     # --- value_path ------------------------------------------------------ #
     vp = ValuePath()
-    kind = _value_kind(capability.labels)
-    if capability.labels:
-        cev = [Evidence(source="capability", ref=capability.summary, block=block)]
+    kind = _value_kind(value_profile.labels)
+    if value_profile.labels:
+        cev = [Evidence(source="value_profile", ref=value_profile.summary, block=block)]
         vp.moves_value = Observation(value=True, confidence=Confidence.MEDIUM, evidence=cev)
         vp.value_kind = Observation(value=kind, confidence=Confidence.LOW, evidence=cev)
         # la controllabilita' della destinazione non e' deducibile staticamente: null

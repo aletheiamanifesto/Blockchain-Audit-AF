@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from scout.contract.schema import Confidence, Tvl
-from scout.fastpath.capability import detect_capability
+from scout.fastpath.value_profile import detect_value_profile
 from scout.fastpath.disasm import Disassembly
 from scout.fastpath.effective_risk import populate_static
 from scout.fastpath.rules import RuleContext, run_rules
@@ -24,9 +24,9 @@ def _run(name: str, tvl: Tvl | None = None):
     code = (FIX / f"{name}.hex").read_text().strip()
     disasm = Disassembly.build(bytes.fromhex(code[2:]))
     signals = run_rules(RuleContext(disasm=disasm))
-    cap = detect_capability(disasm)
+    cap = detect_value_profile(disasm)
     tvl = tvl or Tvl(usd_estimate=0.0, confidence=Confidence.NONE, method="none")
-    er = populate_static(signals=signals, disasm=disasm, capability=cap, tvl=tvl, block=1)
+    er = populate_static(signals=signals, disasm=disasm, value_profile=cap, tvl=tvl, block=1)
     return signals, cap, er
 
 
@@ -57,7 +57,7 @@ def test_reachability_public_only_when_unprotected():
     assert ern.reachability.callable_by_eoa.value is None
 
 
-def test_value_path_from_capability_and_tvl():
+def test_value_path_from_value_profile_and_tvl():
     tvl = Tvl(usd_estimate=50_000.0, confidence=Confidence.HIGH, method="balance_snapshot")
     _, cap, er = _run("pos_unprotected_mint_token", tvl=tvl)
     assert "token" in cap.labels
@@ -69,7 +69,7 @@ def test_value_path_from_capability_and_tvl():
     assert er.value_path.destination_controllable.value is None
 
 
-def test_value_path_null_when_no_value_capability():
+def test_value_path_null_when_no_value_profile():
     # upgrade non protetto: takeover ma nessun selettore di valore -> moves_value null
     _, cap, er = _run("pos_unprotected_upgrade")
     assert cap.labels == ()
