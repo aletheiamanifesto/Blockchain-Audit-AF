@@ -1,0 +1,3662 @@
+[
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x5373b37dfa831818f9a9e361fba6916bda1afe32",
+      "category": "lending_ctoken",
+      "category_tags": [
+        "erc20",
+        "lending_ctoken"
+      ],
+      "code_hash": "0x3f1d4a4e2a03855c7ee8f6f2477c1245752a5ca3ef28d59e8fd509efe59ef877",
+      "code_hash_skeleton": "0xa41a11c29e4d00946a6f1f3c031e7225961025d4f5c70db0232fe0ef8e68fd1c",
+      "compiler": "0.5.12",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 7608,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0xa41a11c29e4d00946a6f1f3c031e7225961025d4f5c70db0232fe0ef8e68fd1c",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "none",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R03_DELEGATECALL",
+          "value": 45.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=True kind=erc20",
+          "value": 1.0
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "function_range",
+          "pc_end": null,
+          "pc_start": null,
+          "selector": null
+        }
+      },
+      "value": 18.9,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "token, muove/minta-valore, defi",
+              "source": "value_profile"
+            }
+          ],
+          "value": true
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "low",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "token, muove/minta-valore, defi",
+              "source": "value_profile"
+            }
+          ],
+          "value": "erc20"
+        }
+      }
+    },
+    "finding_id": "0x2643dd08bea4b878376ef4618f3b652d",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x5373b37dfa831818f9a9e361fba6916bda1afe32",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 6.0
+        },
+        {
+          "name": "tvl_factor",
+          "note": "value_profile: token, muove/minta-valore, defi (x1.4)",
+          "value": 1.4
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=none eligible=False",
+          "value": 18.9
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 6.72
+    },
+    "signals": [
+      {
+        "confidence": 0.4,
+        "evidence": {
+          "has_calldataload": true,
+          "has_sload": true
+        },
+        "function": null,
+        "rule_id": "R03_DELEGATECALL",
+        "selector": null,
+        "severity": "low",
+        "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x525486e4ab5e95886794805de092dfb065f84716",
+      "category": "bridge",
+      "category_tags": [
+        "bridge"
+      ],
+      "code_hash": "0xc58661e10e86c9d205930f350f79f2009251b6a6b71c9fcd760fd860f6c7f86f",
+      "code_hash_skeleton": "0x1d30ff9338904c9761a6fbd364513b62bc21c7edb39a0f15b106591f1920700a",
+      "compiler": "0.8.15",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 12620,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x1d30ff9338904c9761a6fbd364513b62bc21c7edb39a0f15b106591f1920700a",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "none",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R05_TX_ORIGIN",
+          "value": 35.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [
+        {
+          "active": null,
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "pause/paused",
+              "source": "selector"
+            }
+          ],
+          "kind": "pause"
+        }
+      ],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "function_range",
+          "pc_end": null,
+          "pc_start": null,
+          "selector": null
+        }
+      },
+      "value": 8.82,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0x455b91d658e63d854e9cd29e250c4f5b",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x525486e4ab5e95886794805de092dfb065f84716",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 20.3
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=none eligible=False",
+          "value": 8.82
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 16.24
+    },
+    "signals": [
+      {
+        "confidence": 0.58,
+        "evidence": {
+          "functions": [
+            "0xe11013dd"
+          ]
+        },
+        "function": null,
+        "rule_id": "R05_TX_ORIGIN",
+        "selector": null,
+        "severity": "medium",
+        "title": "tx.origin in funzione con side effect (possibile bypass di autorizzazione)"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x7d38e5dbeacdadd6c6ef86ece44bd2645bd5743b",
+      "category": null,
+      "category_tags": [],
+      "code_hash": "0x2f527e8e98e95994f88c3fcba299291ac0479b8988221c7fbf4452618a9d5ca4",
+      "code_hash_skeleton": "0x65e1c29a3242b1b6f612e964ee46c5384f5f540de5063a2de6f31775b2e6ed2a",
+      "compiler": "0.8.33",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 569,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x65e1c29a3242b1b6f612e964ee46c5384f5f540de5063a2de6f31775b2e6ed2a",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "none",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R13_SPOT_PRICE_ORACLE",
+          "value": 50.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "function_range",
+          "pc_end": null,
+          "pc_start": null,
+          "selector": null
+        }
+      },
+      "value": 12.6,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0x492550188d430356bc56cbfb56404270",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x7d38e5dbeacdadd6c6ef86ece44bd2645bd5743b",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 15.75
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=none eligible=False",
+          "value": 12.6
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 12.6
+    },
+    "signals": [
+      {
+        "confidence": 0.45,
+        "evidence": {
+          "category": null,
+          "feed_detected": false,
+          "note": "confermare assenza di TWAP/heartbeat/deviazione su source o fork",
+          "spot_sources": [
+            "getReserves()"
+          ],
+          "twap_detected": false
+        },
+        "function": null,
+        "rule_id": "R13_SPOT_PRICE_ORACLE",
+        "selector": null,
+        "severity": "medium",
+        "title": "prezzo da fonte spot on-chain senza TWAP/feed: manipolabile via flash-loan"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x3e6fa886d1cb89cef702fed2c0589a3071354d8b",
+      "category": null,
+      "category_tags": [],
+      "code_hash": "0xbea832eef521fa7495f1991a7994eb2f4ce4f2db086d991d6a97e951e55a3fd8",
+      "code_hash_skeleton": "0x0a8f71ca1a9160d0f3065d880ba990f8a306137db26fcf7fedf0d2c2fdf4582b",
+      "compiler": "0.8.33",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 117,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x0a8f71ca1a9160d0f3065d880ba990f8a306137db26fcf7fedf0d2c2fdf4582b",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "low",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "entry=public",
+              "source": "reachability"
+            }
+          ],
+          "value": true
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R08_UNPROTECTED_SELFDESTRUCT",
+          "value": 70.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "public",
+          "value": 1.0
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=True ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R08_UNPROTECTED_SELFDESTRUCT",
+              "source": "rule"
+            }
+          ],
+          "value": true
+        },
+        "entry": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R08_UNPROTECTED_SELFDESTRUCT",
+              "source": "rule"
+            }
+          ],
+          "value": "public"
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "function_range",
+          "pc_end": null,
+          "pc_start": null,
+          "selector": null
+        }
+      },
+      "value": 29.4,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0x4e8c94448c9fdf47d91f872d6ad0b911",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x3e6fa886d1cb89cef702fed2c0589a3071354d8b",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 34.88
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=low eligible=False",
+          "value": 29.4
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 27.9
+    },
+    "signals": [
+      {
+        "confidence": 0.5,
+        "evidence": {
+          "eip6780": true
+        },
+        "function": null,
+        "rule_id": "R04_SELFDESTRUCT",
+        "selector": null,
+        "severity": "low",
+        "title": "SELFDESTRUCT presente (post EIP-6780: non distrugge il codice)"
+      },
+      {
+        "confidence": 0.55,
+        "evidence": {
+          "eip6780": true,
+          "functions": [
+            "0x41c0e1b5"
+          ]
+        },
+        "function": null,
+        "rule_id": "R08_UNPROTECTED_SELFDESTRUCT",
+        "selector": null,
+        "severity": "high",
+        "title": "selfdestruct raggiungibile senza access control"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0xdc51a99b96395423edaf2f4eef3dcd9138fe2176",
+      "category": null,
+      "category_tags": [],
+      "code_hash": "0x3aa2dc8b0b594f34b173bd2b0209166974beb2cfbb952005e2e1c19d549e7d8c",
+      "code_hash_skeleton": "0x1a0f685ebdcf0f2a43652deda0d7c601d6710414c622a5453e23149db8a3e72b",
+      "compiler": "0.8.33",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 245,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x1a0f685ebdcf0f2a43652deda0d7c601d6710414c622a5453e23149db8a3e72b",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "low",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "entry=public",
+              "source": "reachability"
+            }
+          ],
+          "value": true
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R01_UNPROTECTED_INIT",
+          "value": 92.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "public",
+          "value": 1.0
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=True ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R01_UNPROTECTED_INIT",
+              "source": "rule"
+            }
+          ],
+          "value": true
+        },
+        "entry": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R01_UNPROTECTED_INIT",
+              "source": "rule"
+            }
+          ],
+          "value": "public"
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "selector",
+          "pc_end": 192,
+          "pc_start": 97,
+          "selector": "0xc4d66de8"
+        }
+      },
+      "value": 38.64,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0x55c2beba3a8094652b82a8edeca32a8c",
+    "links": {
+      "explorer": "https://etherscan.io/address/0xdc51a99b96395423edaf2f4eef3dcd9138fe2176",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "deep",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 40.8
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=low eligible=False",
+          "value": 38.64
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 32.64
+    },
+    "signals": [
+      {
+        "confidence": 0.68,
+        "evidence": {
+          "functions": [
+            "initialize(address)"
+          ],
+          "proxy_kind": null,
+          "reads_caller": false,
+          "writes_storage": true
+        },
+        "function": "initialize(address)",
+        "rule_id": "R01_UNPROTECTED_INIT",
+        "selector": null,
+        "severity": "high",
+        "title": "initialize() senza access control"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x616c4de87d161da3afb54caeafb74a2120bd50d7",
+      "category": null,
+      "category_tags": [],
+      "code_hash": "0xcf6cab121cc0bd69bd4190e5c39e6610d50d3e9c715fdcbe27c9c9bb7bceaa2a",
+      "code_hash_skeleton": "0x27dc27fc370e3b25a4b785440a8cf8d1893e95b0cb4d910f6fd5df7466033c2b",
+      "compiler": "0.8.33",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 185,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x27dc27fc370e3b25a4b785440a8cf8d1893e95b0cb4d910f6fd5df7466033c2b",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "low",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "entry=public",
+              "source": "reachability"
+            }
+          ],
+          "value": true
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R06_UNPROTECTED_UPGRADE",
+          "value": 95.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "public",
+          "value": 1.0
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=True ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [
+        {
+          "active": null,
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "upgradeTo",
+              "source": "selector"
+            }
+          ],
+          "kind": "upgradeable_admin"
+        }
+      ],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R06_UNPROTECTED_UPGRADE",
+              "source": "rule"
+            }
+          ],
+          "value": true
+        },
+        "entry": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R06_UNPROTECTED_UPGRADE",
+              "source": "rule"
+            }
+          ],
+          "value": "public"
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "selector",
+          "pc_end": 132,
+          "pc_start": 42,
+          "selector": "0x3659cfe6"
+        }
+      },
+      "value": 39.9,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0x604c4f111253484f24187adcd73cab9e",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x616c4de87d161da3afb54caeafb74a2120bd50d7",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "deep",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 56.1
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=low eligible=False",
+          "value": 39.9
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 44.88
+    },
+    "signals": [
+      {
+        "confidence": 0.66,
+        "evidence": {
+          "functions": [
+            "upgradeTo(address)"
+          ],
+          "reads_caller": false
+        },
+        "function": "upgradeTo(address)",
+        "rule_id": "R06_UNPROTECTED_UPGRADE",
+        "selector": null,
+        "severity": "critical",
+        "title": "funzione di upgrade senza access control: chiunque puo' sostituire il codice"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0xdd8509e669f54323addb262e43008c46599c252c",
+      "category": "erc20",
+      "category_tags": [
+        "erc20"
+      ],
+      "code_hash": "0xcdfb7d322961af3acae7a8f7ee8b69c205b36f576cc5b077f170c7eb8ecbe3ea",
+      "code_hash_skeleton": "0xf0b708458b87d6304c5c1cc5b9fc62466f13517c80037b224d064cbc936d26d6",
+      "compiler": "0.6.12",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 23464,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0xf0b708458b87d6304c5c1cc5b9fc62466f13517c80037b224d064cbc936d26d6",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "none",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R05_TX_ORIGIN",
+          "value": 35.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=True kind=erc20",
+          "value": 1.0
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [
+        {
+          "active": null,
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "pause/paused",
+              "source": "selector"
+            }
+          ],
+          "kind": "pause"
+        }
+      ],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "function_range",
+          "pc_end": null,
+          "pc_start": null,
+          "selector": null
+        }
+      },
+      "value": 14.7,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "token, muove/minta-valore",
+              "source": "value_profile"
+            }
+          ],
+          "value": true
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "low",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "token, muove/minta-valore",
+              "source": "value_profile"
+            }
+          ],
+          "value": "erc20"
+        }
+      }
+    },
+    "finding_id": "0x78cb532323b537e47c8de6d3ec861250",
+    "links": {
+      "explorer": "https://etherscan.io/address/0xdd8509e669f54323addb262e43008c46599c252c",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 21.8
+        },
+        {
+          "name": "tvl_factor",
+          "note": "value_profile: token, muove/minta-valore (x1.3)",
+          "value": 1.3
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=none eligible=False",
+          "value": 14.7
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 22.67
+    },
+    "signals": [
+      {
+        "confidence": 0.4,
+        "evidence": {
+          "has_calldataload": true,
+          "has_sload": true
+        },
+        "function": null,
+        "rule_id": "R03_DELEGATECALL",
+        "selector": null,
+        "severity": "low",
+        "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
+      },
+      {
+        "confidence": 0.58,
+        "evidence": {
+          "functions": [
+            "0xfe575a87"
+          ]
+        },
+        "function": null,
+        "rule_id": "R05_TX_ORIGIN",
+        "selector": null,
+        "severity": "medium",
+        "title": "tx.origin in funzione con side effect (possibile bypass di autorizzazione)"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0xe5f7493406d9906eeadf1a1a2df10f8d883449ec",
+      "category": null,
+      "category_tags": [],
+      "code_hash": "0xb9c1c929064cd21734c102a698e68bf617feefcfa5a9f62407c45401546736bf",
+      "code_hash_skeleton": "0x5c62150a659c9f396babe3f37e973b1739654e2e3918eac64e78154af4f59d15",
+      "compiler": null,
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 1035,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x5c62150a659c9f396babe3f37e973b1739654e2e3918eac64e78154af4f59d15",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "none",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R03_DELEGATECALL",
+          "value": 45.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "function_range",
+          "pc_end": null,
+          "pc_start": null,
+          "selector": null
+        }
+      },
+      "value": 11.34,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0x8eed010f1e457c6e6a77b5017204d84e",
+    "links": {
+      "explorer": "https://etherscan.io/address/0xe5f7493406d9906eeadf1a1a2df10f8d883449ec",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 6.0
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=none eligible=False",
+          "value": 11.34
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 4.8
+    },
+    "signals": [
+      {
+        "confidence": 0.4,
+        "evidence": {
+          "has_calldataload": true,
+          "has_sload": true
+        },
+        "function": null,
+        "rule_id": "R03_DELEGATECALL",
+        "selector": null,
+        "severity": "low",
+        "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x3234639b5dd428aa3e3a2265c528436c2c121759",
+      "category": null,
+      "category_tags": [],
+      "code_hash": "0x98a3150c9759d754a4b31f6fb3f4828371c60c2c07fb0754cfa2b230cb601001",
+      "code_hash_skeleton": "0xa4f7f8444365131531fc3e483dcce68609136186ac29809690097a0fc1bd3d3b",
+      "compiler": "0.6.10",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 2491,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0xa4f7f8444365131531fc3e483dcce68609136186ac29809690097a0fc1bd3d3b",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "low",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "entry=public",
+              "source": "reachability"
+            }
+          ],
+          "value": true
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R06_UNPROTECTED_UPGRADE",
+          "value": 95.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "public",
+          "value": 1.0
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=True ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [
+        {
+          "active": null,
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "upgradeTo",
+              "source": "selector"
+            }
+          ],
+          "kind": "upgradeable_admin"
+        }
+      ],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R06_UNPROTECTED_UPGRADE",
+              "source": "rule"
+            }
+          ],
+          "value": true
+        },
+        "entry": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R06_UNPROTECTED_UPGRADE",
+              "source": "rule"
+            }
+          ],
+          "value": "public"
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "selector",
+          "pc_end": 173,
+          "pc_start": 122,
+          "selector": "0x3659cfe6"
+        }
+      },
+      "value": 39.9,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0xac4dd873886cb915124765a675eef0cc",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x3234639b5dd428aa3e3a2265c528436c2c121759",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "deep",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 57.6
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=low eligible=False",
+          "value": 39.9
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 46.08
+    },
+    "signals": [
+      {
+        "confidence": 0.4,
+        "evidence": {
+          "has_calldataload": true,
+          "has_sload": true
+        },
+        "function": null,
+        "rule_id": "R03_DELEGATECALL",
+        "selector": null,
+        "severity": "low",
+        "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
+      },
+      {
+        "confidence": 0.66,
+        "evidence": {
+          "functions": [
+            "upgradeTo(address)",
+            "upgradeToAndCall(address,bytes)"
+          ],
+          "reads_caller": false
+        },
+        "function": "upgradeTo(address)",
+        "rule_id": "R06_UNPROTECTED_UPGRADE",
+        "selector": null,
+        "severity": "critical",
+        "title": "funzione di upgrade senza access control: chiunque puo' sostituire il codice"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x09f2163d2ca55125c6f4fe51e33737338d567b51",
+      "category": "erc4626_vault",
+      "category_tags": [
+        "erc4626_vault"
+      ],
+      "code_hash": "0xb3181d15bfe80ae65614c84841cd82bce16d63245bda23110c250b839cb80a35",
+      "code_hash_skeleton": "0xb434768906682e92fbd5cab30147787963b85426e0646deeed28cd1686dfdc06",
+      "compiler": "0.8.33",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 575,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0xb434768906682e92fbd5cab30147787963b85426e0646deeed28cd1686dfdc06",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "none",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R11_DONATION_MANIPULABLE_RATE",
+          "value": 50.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "selector",
+          "pc_end": 522,
+          "pc_start": 166,
+          "selector": "0xc6e6f592"
+        }
+      },
+      "value": 12.6,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0xaf1dfda3dc9fe641e1f916a53d668404",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x09f2163d2ca55125c6f4fe51e33737338d567b51",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 17.5
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=none eligible=False",
+          "value": 12.6
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 14.0
+    },
+    "signals": [
+      {
+        "confidence": 0.5,
+        "evidence": {
+          "category": "erc4626_vault",
+          "note": "confermare assenza di virtual-offset/dead-shares su source o fork",
+          "rate_function": "convertToShares(uint256)",
+          "rate_functions": [
+            "convertToShares(uint256)",
+            "convertToAssets(uint256)",
+            "totalAssets()"
+          ],
+          "self_balance_via": "balanceOf(address(this))"
+        },
+        "function": "convertToShares(uint256)",
+        "rule_id": "R11_DONATION_MANIPULABLE_RATE",
+        "selector": null,
+        "severity": "medium",
+        "title": "prezzo delle share derivato dal saldo on-chain (pattern inflation-prone): verificare virtual-offset/dead-shares"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0xde542c3de2f9bb58ba9c16f1d273d1e64702e007",
+      "category": "erc4626_vault",
+      "category_tags": [
+        "erc20",
+        "erc4626_vault"
+      ],
+      "code_hash": "0x178de337f452135bd08591e764910cb3ac423a6b26f72da7c1d09f15019bdd07",
+      "code_hash_skeleton": "0x00191d68420a2800c74859a5ffac03a1f2ad0f0b660e30fad8a4a9eede55fd9f",
+      "compiler": "0.8.21",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 19340,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x00191d68420a2800c74859a5ffac03a1f2ad0f0b660e30fad8a4a9eede55fd9f",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "low",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R11_DONATION_MANIPULABLE_RATE",
+          "value": 50.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=True kind=erc20",
+          "value": 1.0
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "selector",
+          "pc_end": 19287,
+          "pc_start": 10394,
+          "selector": "0x01e1d114"
+        }
+      },
+      "value": 21.0,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "token, custodisce-valore, muove/minta-valore",
+              "source": "value_profile"
+            }
+          ],
+          "value": true
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "low",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "token, custodisce-valore, muove/minta-valore",
+              "source": "value_profile"
+            }
+          ],
+          "value": "erc20"
+        }
+      }
+    },
+    "finding_id": "0xb4dd0354de4ed116ddebe472f8d16cac",
+    "links": {
+      "explorer": "https://etherscan.io/address/0xde542c3de2f9bb58ba9c16f1d273d1e64702e007",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 19.0
+        },
+        {
+          "name": "tvl_factor",
+          "note": "value_profile: token, custodisce-valore, muove/minta-valore (x1.3)",
+          "value": 1.3
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=low eligible=False",
+          "value": 21.0
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 19.76
+    },
+    "signals": [
+      {
+        "confidence": 0.4,
+        "evidence": {
+          "has_calldataload": true,
+          "has_sload": true
+        },
+        "function": null,
+        "rule_id": "R03_DELEGATECALL",
+        "selector": null,
+        "severity": "low",
+        "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
+      },
+      {
+        "confidence": 0.5,
+        "evidence": {
+          "category": "erc4626_vault",
+          "note": "confermare assenza di virtual-offset/dead-shares su source o fork",
+          "rate_function": "totalAssets()",
+          "rate_functions": [
+            "convertToShares(uint256)",
+            "convertToAssets(uint256)",
+            "totalAssets()"
+          ],
+          "self_balance_via": "balanceOf(address(this))"
+        },
+        "function": "totalAssets()",
+        "rule_id": "R11_DONATION_MANIPULABLE_RATE",
+        "selector": null,
+        "severity": "medium",
+        "title": "prezzo delle share derivato dal saldo on-chain (pattern inflation-prone): verificare virtual-offset/dead-shares"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x348850627bc7695c28e05537613b73447f925279",
+      "category": null,
+      "category_tags": [],
+      "code_hash": "0x953569958f5c6664c74085827a54bea1167b1f9e7c1b31abbbea60c0a6e2e003",
+      "code_hash_skeleton": "0x113cfcd49836e876afe248d0c2f5acb08a33af6a539ecf3356c46ff5367e1d5d",
+      "compiler": "0.8.33",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 568,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x113cfcd49836e876afe248d0c2f5acb08a33af6a539ecf3356c46ff5367e1d5d",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "none",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R14_CALLBACK_REENTRANCY_MINT",
+          "value": 50.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "selector",
+          "pc_end": 88,
+          "pc_start": 67,
+          "selector": "0x40d097c3"
+        }
+      },
+      "value": 12.6,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0xc039494420efac31323fb01cf12e9e01",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x348850627bc7695c28e05537613b73447f925279",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 15.75
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=none eligible=False",
+          "value": 12.6
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 12.6
+    },
+    "signals": [
+      {
+        "confidence": 0.45,
+        "evidence": {
+          "cei_function": null,
+          "cei_violation": false,
+          "mint_functions": [
+            "safeMint(address)"
+          ],
+          "note": "confermare su fork: rientranza durante il callback per coniare/claimare due volte",
+          "receiver_callbacks": [
+            "onERC721Received"
+          ],
+          "reentrancy_guard": false
+        },
+        "function": "safeMint(address)",
+        "rule_id": "R14_CALLBACK_REENTRANCY_MINT",
+        "selector": null,
+        "severity": "medium",
+        "title": "callback al destinatario in conio/claim senza reentrancy guard: possibile double-mint"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x5b65203250a0ae5437f711997ef4e22ee0dd749c",
+      "category": "erc4626_vault",
+      "category_tags": [
+        "erc20",
+        "erc4626_vault"
+      ],
+      "code_hash": "0xd067a445324eff2bcd384fa19c746a100cb09eaae2946f5f885674c639d7acba",
+      "code_hash_skeleton": "0x68658284891e2285f7441391f66b48fec9a2d3a9162167c0909063406eaec898",
+      "compiler": "0.8.21",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 19340,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x68658284891e2285f7441391f66b48fec9a2d3a9162167c0909063406eaec898",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: callable_by_eoa",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "low",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R11_DONATION_MANIPULABLE_RATE",
+          "value": 50.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "None",
+          "value": 0.6
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=True kind=erc20",
+          "value": 1.0
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=False ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "entry": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "selector",
+          "pc_end": 19287,
+          "pc_start": 10394,
+          "selector": "0x01e1d114"
+        }
+      },
+      "value": 21.0,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "token, custodisce-valore, muove/minta-valore",
+              "source": "value_profile"
+            }
+          ],
+          "value": true
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "low",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "token, custodisce-valore, muove/minta-valore",
+              "source": "value_profile"
+            }
+          ],
+          "value": "erc20"
+        }
+      }
+    },
+    "finding_id": "0xe5e26141218d0c7027eebd60e362f005",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x5b65203250a0ae5437f711997ef4e22ee0dd749c",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 19.0
+        },
+        {
+          "name": "tvl_factor",
+          "note": "value_profile: token, custodisce-valore, muove/minta-valore (x1.3)",
+          "value": 1.3
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=low eligible=False",
+          "value": 21.0
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 19.76
+    },
+    "signals": [
+      {
+        "confidence": 0.4,
+        "evidence": {
+          "has_calldataload": true,
+          "has_sload": true
+        },
+        "function": null,
+        "rule_id": "R03_DELEGATECALL",
+        "selector": null,
+        "severity": "low",
+        "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
+      },
+      {
+        "confidence": 0.5,
+        "evidence": {
+          "category": "erc4626_vault",
+          "note": "confermare assenza di virtual-offset/dead-shares su source o fork",
+          "rate_function": "totalAssets()",
+          "rate_functions": [
+            "convertToShares(uint256)",
+            "convertToAssets(uint256)",
+            "totalAssets()"
+          ],
+          "self_balance_via": "balanceOf(address(this))"
+        },
+        "function": "totalAssets()",
+        "rule_id": "R11_DONATION_MANIPULABLE_RATE",
+        "selector": null,
+        "severity": "medium",
+        "title": "prezzo delle share derivato dal saldo on-chain (pattern inflation-prone): verificare virtual-offset/dead-shares"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  },
+  {
+    "chain": {
+      "block": 21000000,
+      "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+      "finality": "head",
+      "id": 1,
+      "name": "ethereum"
+    },
+    "contract": {
+      "address": "0x0678a9c77e4a18702bebe394352ae06cdb4a530d",
+      "category": null,
+      "category_tags": [],
+      "code_hash": "0x9575a195b3ff6bd0eea160be2aee3fb5af68eeb1945ef2079f6e16c91094a73b",
+      "code_hash_skeleton": "0x6fb2e2e3193358df2f5171900b2ab3e0e1fb661af247ac82f06c1eb4e78a9a86",
+      "compiler": "0.8.33",
+      "delegation": null,
+      "deployer": "0x0000000000000000000000000000000000000000",
+      "factory": null,
+      "proxy": null,
+      "size_bytes": 170,
+      "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "verified": false
+    },
+    "dedup": {
+      "family_key": "0x6fb2e2e3193358df2f5171900b2ab3e0e1fb661af247ac82f06c1eb4e78a9a86",
+      "first_of_family": true,
+      "occurrences": 1
+    },
+    "deep": null,
+    "effective_risk": {
+      "atomicity": {
+        "blocks_required": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_required_usd": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "capital_source": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "single_tx": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "state_persists_across_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      },
+      "blocking_reasons": [
+        "dato mancante: moves_value",
+        "dato mancante: destination_controllable",
+        "dato mancante: single_tx"
+      ],
+      "bucket": "low",
+      "competition": {
+        "expected_window_blocks": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "ordering_sensitive": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "public_visibility": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "entry=public",
+              "source": "reachability"
+            }
+          ],
+          "value": true
+        }
+      },
+      "components": [
+        {
+          "name": "class_prior",
+          "note": "R12_UNPROTECTED_BURN",
+          "value": 80.0
+        },
+        {
+          "name": "reach_weight",
+          "note": "public",
+          "value": 1.0
+        },
+        {
+          "name": "value_weight",
+          "note": "moves=None kind=None",
+          "value": 0.6
+        },
+        {
+          "name": "atomicity_weight",
+          "note": "single_tx=None",
+          "value": 0.7
+        },
+        {
+          "name": "guard_penalty",
+          "note": "nessuna guardia attiva",
+          "value": 1.0
+        },
+        {
+          "name": "competition_penalty",
+          "note": "public=True ordering=False",
+          "value": 1.0
+        },
+        {
+          "name": "size_factor",
+          "note": "tvl=0",
+          "value": 1.0
+        }
+      ],
+      "config_version": "effective_risk.2026.12.1",
+      "eligible": false,
+      "guards": [],
+      "preconditions": [],
+      "reachability": {
+        "callable_by_eoa": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R12_UNPROTECTED_BURN",
+              "source": "rule"
+            }
+          ],
+          "value": true
+        },
+        "entry": {
+          "confidence": "medium",
+          "evidence": [
+            {
+              "block": 21000000,
+              "ref": "R12_UNPROTECTED_BURN",
+              "source": "rule"
+            }
+          ],
+          "value": "public"
+        },
+        "requires_role": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "scope": {
+          "kind": "selector",
+          "pc_end": 117,
+          "pc_start": 77,
+          "selector": "0x42966c68"
+        }
+      },
+      "value": 33.6,
+      "value_path": {
+        "destination_controllable": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "max_outflow_estimate": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "moves_value": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "outflow_basis": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        },
+        "value_kind": {
+          "confidence": "none",
+          "evidence": [],
+          "value": null
+        }
+      }
+    },
+    "finding_id": "0xfb87d7362a9367843fe78db0796a303f",
+    "links": {
+      "explorer": "https://etherscan.io/address/0x0678a9c77e4a18702bebe394352ae06cdb4a530d",
+      "source": null
+    },
+    "revision": 1,
+    "schema_": "scout.finding.v1.1",
+    "score": {
+      "bucket": "noise",
+      "components": [
+        {
+          "name": "pattern",
+          "note": "max + 25% secondari",
+          "value": 33.0
+        },
+        {
+          "name": "tvl_factor",
+          "note": "TVL $0 (x1.0)",
+          "value": 1.0
+        },
+        {
+          "name": "exploitability_factor",
+          "note": "permissionless",
+          "value": 1.0
+        },
+        {
+          "name": "freshness_factor",
+          "note": "864000s",
+          "value": 0.8
+        },
+        {
+          "name": "penalties",
+          "note": "",
+          "value": -0.0
+        },
+        {
+          "name": "effective_risk",
+          "note": "bucket=low eligible=False",
+          "value": 33.6
+        }
+      ],
+      "rule_set_version": "2026.12.1",
+      "value": 26.4
+    },
+    "signals": [
+      {
+        "confidence": 0.55,
+        "evidence": {
+          "functions": [
+            "burn(uint256)"
+          ],
+          "note": "burn-from-pool / accounting desync: confermare su fork chi puo' chiamarlo"
+        },
+        "function": "burn(uint256)",
+        "rule_id": "R12_UNPROTECTED_BURN",
+        "selector": null,
+        "severity": "high",
+        "title": "burn senza access control: distruzione arbitraria di token / desync della contabilita'"
+      }
+    ],
+    "stage": "fast",
+    "tvl": {
+      "assets": [],
+      "confidence": "none",
+      "method": "none",
+      "usd_estimate": 0.0
+    }
+  }
+]

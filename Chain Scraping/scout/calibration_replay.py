@@ -3,7 +3,7 @@
 Ogni caso porta: bytecode, etichetta (`vuln`|`safe`), un overlay dei campi che
 in produzione arrivano dalla simulazione su fork (single_tx,
 destination_controllable, capital_source) e il TVL. Il replay fa girare il path
-PURO (disasm -> regole -> capability -> populate -> evaluate), applica l'overlay
+PURO (disasm -> regole -> value_profile -> populate -> evaluate), applica l'overlay
 e misura quante condizioni reali superano la soglia.
 
 Puro e deterministico: nessun I/O. Il corpus e' dato dal chiamante (test).
@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 from scout.contract.effective_risk_config import CONFIG, EffectiveRiskConfig
 from scout.contract.schema import Confidence, Observation, Tvl
-from scout.fastpath.capability import detect_capability
+from scout.fastpath.value_profile import detect_value_profile
 from scout.fastpath.disasm import Disassembly
 from scout.fastpath.effective_risk import evaluate, populate_static
 from scout.fastpath.rules import RuleContext, run_rules
@@ -63,13 +63,13 @@ def _score_case(case: Case, cfg: EffectiveRiskConfig):
     if not signals:
         return None  # nessun finding emesso: come in produzione
     primary = max(signals, key=lambda s: _RANK.get(s.severity.value, 0)).rule_id
-    cap = detect_capability(disasm)
+    cap = detect_value_profile(disasm)
     tvl = Tvl(
         usd_estimate=case.tvl_usd,
         confidence=Confidence.HIGH if case.tvl_usd > 0 else Confidence.NONE,
         method="balance_snapshot" if case.tvl_usd > 0 else "none",
     )
-    er = populate_static(signals=signals, disasm=disasm, capability=cap, tvl=tvl, block=1)
+    er = populate_static(signals=signals, disasm=disasm, value_profile=cap, tvl=tvl, block=1)
     # overlay dei campi dinamici (in produzione dal deep stage su fork)
     if case.single_tx is not None:
         er.atomicity.single_tx = Observation(value=case.single_tx, confidence=Confidence.MEDIUM)

@@ -27,7 +27,7 @@ from scout.contract.schema import (
     Stage,
     Tvl,
 )
-from scout.fastpath.capability import detect_capability
+from scout.fastpath.value_profile import detect_value_profile
 from scout.fastpath.classify import classify
 from scout.fastpath.codekind import delegation_target
 from scout.fastpath.disasm import Disassembly
@@ -204,7 +204,7 @@ def analyze_deployment(
     primary = max(signals, key=lambda s: _rank.get(s.severity.value, 0)).rule_id
 
     tvl = tvl or Tvl(usd_estimate=0.0, confidence="none", method="none")
-    cap = detect_capability(disasm)   # potenziale d'impatto dal codice (indip. dai fondi)
+    cap = detect_value_profile(disasm)   # potenziale d'impatto dal codice (indip. dai fondi)
     age = max(0.0, time.time() - int(timestamp_hex, 16))
     score: Score = score_finding(
         ScoreInput(
@@ -213,15 +213,15 @@ def analyze_deployment(
             tvl_confidence=tvl.confidence.value,
             exploitability="permissionless",
             age_seconds=age,
-            value_capability=cap.factor,
-            capability_label=cap.summary,
+            value_profile_factor=cap.factor,
+            value_profile_label=cap.summary,
         )
     )
 
     # effective_risk: popolamento PURO (zero I/O) dai dati gia' in mano.
     # atomicity/guards.active restano null: li completa il deep stage (fork, lazy).
     eff = populate_static(
-        signals=signals, disasm=disasm, capability=cap, tvl=tvl,
+        signals=signals, disasm=disasm, value_profile=cap, tvl=tvl,
         block=dep.block_number, proxy=proxy,
     )
     eff = evaluate(eff, primary_rule=primary, tvl_usd=tvl.usd_estimate)
