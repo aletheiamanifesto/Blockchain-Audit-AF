@@ -52,20 +52,18 @@ def _strip_volatile(obj: Any) -> Any:
     return obj
 
 
-def build_report() -> list[dict[str, Any]]:
-    """Genera i finding del corpus in modo deterministico, ordinati per finding_id."""
+def build_findings() -> list[Any]:
+    """Genera i Finding (pydantic) del corpus, con clock congelato. event_id/emitted_at
+    restano presenti (servono a store/emit); il determinismo vale sul resto."""
     manifest = json.loads((FIXTURES / "manifest.json").read_text())
-    cfg = _cfg()
-    chain = EvmChain(cfg)
+    chain = EvmChain(_cfg())
     ts_hex = hex(T0 - FIXED_AGE)
-    findings: list[dict[str, Any]] = []
-
+    out: list[Any] = []
     frozen = mock.Mock()
     frozen.time.return_value = float(T0)
     with mock.patch("scout.pipeline.time", frozen):
         for case in manifest["cases"]:
-            hex_path = FIXTURES / case["file"]
-            code = "0x" + hex_path.read_text().strip().removeprefix("0x")
+            code = "0x" + (FIXTURES / case["file"]).read_text().strip().removeprefix("0x")
             dep = DeploymentRecord(
                 chain_id=1, address=_synth_address(case["name"]),
                 deployer="0x" + "00" * 20, tx_hash="0x" + "00" * 32,
@@ -74,8 +72,13 @@ def build_report() -> list[dict[str, Any]]:
             )
             f = analyze_deployment(chain, dep, code, storage={}, timestamp_hex=ts_hex)
             if f is not None:
-                findings.append(_strip_volatile(f.model_dump(mode="json")))
+                out.append(f)
+    return out
 
+
+def build_report() -> list[dict[str, Any]]:
+    """Report deterministico: findings serializzati, envelope volatile rimosso, ordinati."""
+    findings = [_strip_volatile(f.model_dump(mode="json")) for f in build_findings()]
     findings.sort(key=lambda d: d.get("finding_id", ""))
     return findings
 
