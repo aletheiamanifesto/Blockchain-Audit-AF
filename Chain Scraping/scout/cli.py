@@ -119,6 +119,37 @@ async def _run_backfill(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_calibrate(args: argparse.Namespace) -> int:
+    """Ricalibra la confidence per-regola dagli esiti REALI (feedback nello store).
+
+    Job periodico (es. settimanale via cron): TP/(TP+FP) per regola, con guardia sui
+    campioni scarsi (insufficient) -> niente confidence inventata."""
+    import json as _json
+
+    from scout.calibration import calibration_report
+    from scout.store import Repo, make_engine
+
+    repo = Repo(make_engine())
+    repo.create_all()
+    records = repo.feedback_with_rules()
+    report = calibration_report(records, min_samples=args.min_samples)
+
+    if args.json:
+        print(_json.dumps(report, indent=2, ensure_ascii=False))
+        return 0
+    print(f"campioni totali  {report['total_samples']}  (min {report['min_samples']})"
+          f"{'  -- INSUFFICIENTI' if report['insufficient'] else ''}")
+    if not report["rules"]:
+        print("nessun feedback ancora: niente da calibrare (confidence non inventata).")
+        return 0
+    print(f"{'regola':32} {'tp':>4} {'fp':>4} {'n':>4} {'prec':>6}  confidence")
+    for rule, r in report["rules"].items():
+        p = f"{r['precision']:.2f}" if r["precision"] is not None else "  -"
+        flag = "  (insufficiente)" if r["insufficient"] else ""
+        print(f"{rule:32} {r['tp']:>4} {r['fp']:>4} {r['sample_size']:>4} {p:>6}  {r['confidence']}{flag}")
+    return 0
+
+
 def _run_serve(args: argparse.Namespace) -> int:
     """Avvia l'API di lettura (store da SCOUT_STORE). Sola lettura sui finding."""
     import uvicorn
@@ -498,6 +529,12 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--deep-static", action="store_true",
                    help="deep stage solo statica+piano (niente LLM/PoC)")
     b.set_defaults(func=lambda a: asyncio.run(_run_backfill(a)))
+
+    cal = sub.add_parser("calibrate", help="ricalibra la confidence per-regola dai feedback reali nello store")
+    cal.add_argument("--min-samples", dest="min_samples", type=int, default=5,
+                     help="sotto questa soglia la regola e' 'insufficiente' (confidence non promossa)")
+    cal.add_argument("--json", action="store_true", help="output JSON")
+    cal.set_defaults(func=_run_calibrate)
 
     sv = sub.add_parser("serve", help="avvia l'API di lettura dei finding (FastAPI/uvicorn)")
     sv.add_argument("--host", default="127.0.0.1")

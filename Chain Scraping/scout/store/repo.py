@@ -190,6 +190,23 @@ class Repo:
             s.flush()
             return fb.id
 
+    def feedback_with_rules(self) -> list[dict[str, Any]]:
+        """Tutti i feedback arricchiti con la regola primaria del finding (join col
+        payload). Alimenta la calibrazione da esiti REALI: il feedback arriva per
+        finding, il rule_id si risolve qui dai signals del finding."""
+        from scout.calibration import primary_rule_from_signals
+        with self.session() as s:
+            rows = s.execute(select(ScoutFeedback)).scalars().all()
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                finding = s.get(ScoutFinding, r.finding_id)
+                rule = None
+                if finding is not None:
+                    rule = primary_rule_from_signals(finding.payload.get("signals", []))
+                out.append({"finding_id": r.finding_id, "rule_id": rule,
+                            "decision": r.decision, "outcome": r.outcome, "notes": r.notes})
+            return out
+
     def feedback_for(self, finding_id: str) -> list[dict[str, Any]]:
         with self.session() as s:
             rows = s.execute(
