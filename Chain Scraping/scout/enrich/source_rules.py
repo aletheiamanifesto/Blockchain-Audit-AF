@@ -43,6 +43,14 @@ _SUPPLY_WRITE = re.compile(
 _SELF_BALANCE_READ = re.compile(r"\.balanceOf\s*\(\s*address\s*\(\s*this\s*\)\s*\)")
 # chiamata esterna di basso livello: <id>.call( oppure <id>.call{...}(
 _LOWLEVEL_CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\.call\s*[({]")
+# transferFrom/safeTransferFrom: cattura il primo argomento `from`
+_TRANSFER_FROM = re.compile(r"\b(?:safeT|t)ransferFrom\s*\(\s*([^,]+?)\s*,")
+# guardia basata su FIRMA (permit/signature): valida il `from` fuori dai pattern di _GUARD_BODY;
+# in presenza di questa, in dubbio -> protetta (conservativo, evita FP su Permit2/EIP-2612).
+_SIG_GUARD = re.compile(
+    r"\b(ecrecover|permit\w*|_?verif\w*|SignatureChecker|isValidSignature|_checkSignature|"
+    r"DOMAIN_SEPARATOR|_useNonce)\b"
+)
 # nomi di parametro di una funzione, dall'header (best-effort)
 _PARAM_NAME = re.compile(r"\b(?:address|bytes(?:\d+)?|Call\w*|address\s+payable)\b[^,()]*?\b([a-z]\w*)\s*(?=,|\))")
 
@@ -273,6 +281,48 @@ def s_r15_arbitrary_call(bundle: SourceBundle) -> SourceSignal | None:
     return None
 
 
+def s_r16_allowance_sweeper(bundle: SourceBundle) -> SourceSignal | None:
+    """Spender drenabile (allowance sniping, lato contratto): una funzione
+    external/public NON protetta chiama `transferFrom(from, ...)` con `from` controllato
+    dal chiamante (parametro arbitrario) -> chiunque puo' spostare i token di QUALUNQUE
+    vittima che ha dato l'approvazione al contratto.
+
+    Asimmetria onesta (come per il burn):
+      - `transferFrom(msg.sender, ...)` tira i PROPRI token (il chiamante spende la propria
+        allowance) -> sicuro, normale per un router.
+      - `transferFrom(address(this), ...)` muove i fondi del contratto -> non e' una vittima.
+      - `transferFrom(<param address>, ...)` da chiunque e senza guardia -> SWEEPER.
+    Conservativo: salta se la funzione e' protetta (modificatore/ruolo/allowance) o se valida
+    il `from` via FIRMA (permit/ecrecover) -> evita i FP su Permit2/EIP-2612.
+    """
+    sol = strip_comments(bundle.source_text)
+    for f in functions(sol):
+        if not _is_externally_callable(f.header):
+            continue
+        if _is_guarded(f.header, f.body) or _SIG_GUARD.search(f.body):
+            continue
+        params = _params_of(f.header)
+        if not params:
+            continue
+        for m in _TRANSFER_FROM.finditer(f.body):
+            from_expr = m.group(1)
+            if _CALLER_REF.search(from_expr):
+                continue  # tira i propri token -> sicuro
+            idents = set(re.findall(r"[A-Za-z_]\w*", from_expr))
+            if "this" in idents:
+                continue  # address(this): fondi del contratto, non di una vittima
+            if idents & params:          # `from` e' un parametro arbitrario della funzione
+                return SourceSignal(
+                    rule_id="R16_ALLOWANCE_SWEEP", severity="high", confidence=0.6,
+                    title="transferFrom su `from` arbitrario senza access control "
+                          "(spender drenabile: allowance di terzi a rischio)",
+                    evidence={"function": f.name, "from": from_expr.strip(),
+                              "note": "chiunque puo' spostare i token di chi ha approvato il "
+                                      "contratto; verdetto su fork (lascia un'approvazione e drena)"},
+                )
+    return None
+
+
 def analyze_source(bundle: SourceBundle) -> list[SourceSignal]:
     """Tutti i segnali source-grade per un bundle verificato."""
     if not bundle.source_text.strip():
@@ -285,4 +335,7 @@ def analyze_source(bundle: SourceBundle) -> list[SourceSignal]:
     r15 = s_r15_arbitrary_call(bundle)
     if r15:
         out.append(r15)
+    r16 = s_r16_allowance_sweeper(bundle)
+    if r16:
+        out.append(r16)
     return out

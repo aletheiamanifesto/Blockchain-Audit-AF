@@ -115,7 +115,7 @@ _BY_CLASS: dict[str, list[Invariant]] = {
             "approvazioni e saldi residui nel router non devono poter essere drenati da call "
             "costruite: a fine tx il router non trattiene fondi e non si appoggia ad approvazioni "
             "permanenti degli utenti",
-            "high", ["R15_ARBITRARY_EXTERNAL_CALL"],
+            "high", ["R15_ARBITRARY_EXTERNAL_CALL", "R16_ALLOWANCE_SWEEP"],
             "fork: lascia un'approvazione/un saldo residuo sul router; un attaccante costruisce "
             "una call (target+calldata arbitrari) che fa transferFrom/trasferisce quel residuo; "
             "deve fallire o non drenare nulla.",

@@ -11,6 +11,7 @@ from scout.enrich.source_rules import (
     functions,
     s_r11_ctoken_donation,
     s_r15_arbitrary_call,
+    s_r16_allowance_sweeper,
     strip_comments,
 )
 from scout.ingest.source import SourceBundle
@@ -165,3 +166,64 @@ def test_s_r15_silent_on_empty_data_sendvalue():
 def test_s_r15_silent_on_fixed_state_target():
     # router.call(data): target e' una variabile di stato, non controllata dal chiamante
     assert s_r15_arbitrary_call(_bundle(FIXED_TARGET)) is None
+
+
+# --- S-R16 allowance sweeper (spender drenabile) --------------------------- #
+
+# PERICOLOSO: transferFrom su `from` arbitrario, nessuna guardia -> chiunque drena chi ha approvato
+SWEEPER = ("contract S { function pull(address from, address to, uint a) external {"
+           " token.transferFrom(from, to, a); } }")
+# sicuro: tira i PROPRI token (from = msg.sender) -> normale per un router
+SAFE_SELF_PULL = ("contract R { function deposit(uint a) external {"
+                  " token.transferFrom(msg.sender, address(this), a); } }")
+# sicuro: muove i fondi del CONTRATTO (from = address(this)), non di una vittima
+SAFE_THIS_PULL = ("contract R { function sweep(address to, uint a) external {"
+                  " token.transferFrom(address(this), to, a); } }")
+# protetto da modificatore
+GUARDED_SWEEP = ("contract S { function pull(address from, address to, uint a) external onlyOwner {"
+                 " token.transferFrom(from, to, a); } }")
+# validato via FIRMA (permit/EIP-2612 style): from autorizzato dalla firma -> non e' uno sweeper
+SIG_SWEEP = ("contract P { function pullWithSig(address from, address to, uint a, bytes sig) external {"
+             " require(ecrecover(hash, v, r, s) == from); token.transferFrom(from, to, a); } }")
+# ERC721 safeTransferFrom su from arbitrario -> stesso sweeper
+NFT_SWEEPER = ("contract N { function grab(address from, address to, uint id) external {"
+               " nft.safeTransferFrom(from, to, id); } }")
+
+
+def test_s_r16_fires_on_arbitrary_from_transferfrom():
+    s = s_r16_allowance_sweeper(_bundle(SWEEPER))
+    assert s and s.rule_id == "R16_ALLOWANCE_SWEEP" and s.severity == "high"
+    assert s.evidence["from"] == "from" and s.evidence["function"] == "pull"
+
+
+def test_s_r16_fires_on_nft_safetransferfrom():
+    s = s_r16_allowance_sweeper(_bundle(NFT_SWEEPER))
+    assert s and s.rule_id == "R16_ALLOWANCE_SWEEP"
+
+
+def test_s_r16_silent_on_self_pull():
+    assert s_r16_allowance_sweeper(_bundle(SAFE_SELF_PULL)) is None
+
+
+def test_s_r16_silent_on_contract_funds():
+    assert s_r16_allowance_sweeper(_bundle(SAFE_THIS_PULL)) is None
+
+
+def test_s_r16_silent_when_guarded():
+    assert s_r16_allowance_sweeper(_bundle(GUARDED_SWEEP)) is None
+
+
+def test_s_r16_silent_with_signature_check():
+    # from validato da una firma (Permit2/EIP-2612): non e' uno sweeper aperto
+    assert s_r16_allowance_sweeper(_bundle(SIG_SWEEP)) is None
+
+
+def test_s_r16_in_analyze_source():
+    sigs = analyze_source(_bundle(SWEEPER))
+    assert any(s.rule_id == "R16_ALLOWANCE_SWEEP" for s in sigs)
+
+
+def test_s_r16_bridges_to_router_invariant():
+    from scout.fastpath.invariants import invariants_confirming
+    invs = invariants_confirming("R16_ALLOWANCE_SWEEP")
+    assert any(i.id == "INV-ROUTER-NO-STANDING-FUNDS" for i in invs)

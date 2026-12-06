@@ -121,6 +121,19 @@ e fa da ponte a `INV-ROUTER-NO-STANDING-FUNDS` / `INV-ROUTER-TARGET-ALLOWLISTED`
 DAI/WETH/UniV2/OP-bridge/cToken. Il rilevamento a bytecode è volutamente NON spedito: empirico
 sui 16 blue-chip, `CALL`+`CALLDATACOPY` manca il vero multicall (fattorizzato, muro CFG) e
 spara su 6/16 → solo source-grade + classe `router`.
+**S-R16** (allowance sweeper — *allowance sniping lato audit*): una funzione external/public
+NON protetta chiama `transferFrom`/`safeTransferFrom` con `from` = parametro arbitrario del
+chiamante → chiunque può spostare i token di **qualunque vittima che ha dato l'approvazione al
+contratto** (spender drenabile). È il lato *detection* dell'allowance sniping: il tool rileva e
+classifica la superficie, NON drena. Asimmetria onesta come per il burn: `transferFrom(msg.sender,…)`
+tira i *propri* token (sicuro, router normale), `transferFrom(address(this),…)` muove i fondi del
+*contratto* (non di una vittima) → entrambi muti; scatta solo su `from` controllato dal chiamante.
+Conservativo: salta se la funzione è protetta (modificatore/ruolo/`_spendAllowance`) **o** se valida
+il `from` via **firma** (`ecrecover`/`permit*`/`SignatureChecker`/`isValidSignature`) → niente FP su
+Permit2/EIP-2612. `severity=high`, `confidence=0.6`; fa da ponte a `INV-ROUTER-NO-STANDING-FUNDS`
+(fork: lascia un'approvazione residua e prova a drenarla → deve fallire). Il front-running di `approve`
+in mempool resta **fuori ambito** (è esecuzione offensiva, non audit); qui si chiude il buco a monte:
+lo *spender* che rende quell'approvazione sfruttabile.
 
 | # | detector | classe bersaglio | stato |
 |---|----------|------------------|-------|
@@ -132,6 +145,7 @@ spara su 6/16 → solo source-grade + classe `router`.
 | 2a | Reentrancy/callback double-mint | vault/NFT con callback (SolV-style) | **fatto** (R14 WATCH: callback al destinatario in conio/claim senza guard; booster CEI) |
 | 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | **fatto in gran parte** (R06/R10/R12/R08 + governance-topology) |
 | router | Call esterna arbitraria (approval/funds drain) | router/multicall-executor | **fatto** (classe `router` + **S-R15 source-grade**; invarianti NO-STANDING-FUNDS / TARGET-ALLOWLISTED; bytecode non affidabile → non spedito) |
+| allowance | Allowance sweeper (allowance sniping, lato audit) | spender/router con `transferFrom` | **fatto** (**S-R16 source-grade**: `transferFrom(from arbitrario,…)` senza guardia né firma → ponte a `INV-ROUTER-NO-STANDING-FUNDS`; front-running `approve` in mempool = fuori ambito, esecuzione offensiva) |
 
 ### Motore dinamico (onesto)
 Non sintesi generale di exploit: **harness templati per pattern**, istanziati sul
