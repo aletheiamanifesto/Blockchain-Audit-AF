@@ -5,6 +5,19 @@ consumato da un bot whitehat esterno (analisi profonda, simulazione, rescue, ale
 
 Versione documento: 1.0 — rule set `2026.12.1`
 
+> **Stato di implementazione (dicembre 2026).** Questo documento è un *target* di
+> progetto: alcuni nomi di file qui sotto non corrispondono al codice. La mappa reale:
+> il disassemblaggio e lo scoping per funzione sono in `fastpath/disasm.py` (non esistono
+> `metadata.py` né `selectors.py`: i range per selettore sono già lì); le regole sono il
+> monolite `fastpath/rules.py` (non un package `rules/`); l'amplificatore d'impatto dal
+> codice è `fastpath/value_profile.py` (ex `capability.py`). Il transport layer è
+> **implementato**: `store/` (SQLAlchemy, sqlite+postgres, migrazioni alembic), `emit/`
+> (outbox + Redis Streams + dedup a 3 livelli), `api/` (FastAPI read-only + feedback). Il
+> ciclo end-to-end (scrape → store → API → feedback → calibrazione) è descritto in
+> **[`docs/service.md`](service.md)**. Non esiste `docker/`; i test girano senza docker
+> (`SCOUT_STORE=sqlite` + fakeredis). Le fasi *executor/exit-route/profittabilità* NON
+> sono implementate per scelta: scout resta **read-only, detection + report**.
+
 ---
 
 ## 0. Principi di design (le decisioni che guidano tutto il resto)
