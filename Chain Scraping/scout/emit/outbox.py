@@ -47,6 +47,17 @@ def emit(
     return res
 
 
+def store_sink(repo: Repo, *, sink: RedisSink | None = None, dedup_client: Any | None = None):
+    """Adatta `emit` alla firma del sink del pipeline: `async (Finding) -> None`.
+
+    Persiste ogni finding (store + outbox) e, se c'e' un RedisSink, pubblica. Usa lo
+    skeleton del bytecode per il dedup produttore quando c'e' un client Redis."""
+    async def _write(finding: Any) -> None:
+        skel = getattr(getattr(finding, "contract", None), "code_hash_skeleton", None)
+        emit(repo, finding, sink=sink, dedup_client=dedup_client, skeleton_hash=skel)
+    return _write
+
+
 def publish_pending(
     repo: Repo, sink: RedisSink, *, limit: int = 100, max_attempts: int = 8
 ) -> dict[str, int]:

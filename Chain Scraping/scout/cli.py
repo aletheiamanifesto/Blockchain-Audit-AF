@@ -34,6 +34,26 @@ def _writer(path: Path):
     return handle, write
 
 
+def _make_store_sink():
+    """Sink che persiste nello store (SCOUT_STORE) e, se REDIS_URL c'e', emette su Redis."""
+    import os
+
+    from scout.emit import RedisSink, store_sink
+    from scout.store import Repo, make_engine
+
+    repo = Repo(make_engine())
+    repo.create_all()  # no-op se lo schema c'e' gia' (dev/sqlite; in prod usa alembic)
+    sink = dedup = None
+    redis_url = os.getenv("REDIS_URL")
+    if redis_url:
+        import redis as _redis
+        client = _redis.Redis.from_url(redis_url)
+        sink = RedisSink(client)
+        sink.ensure_group()
+        dedup = client
+    return store_sink(repo, sink=sink, dedup_client=dedup)
+
+
 def _print_scan_stats(cfg: ChainConfig, start: int, end: int, stats, out: str) -> None:
     print(f"chain            {cfg.name} (id {cfg.id})")
     print(f"range            {start}..{end}  ({stats.blocks} blocchi, {stats.errors} errori)")
@@ -56,7 +76,7 @@ async def _run_backfill(args: argparse.Namespace) -> int:
     if args.rpc:
         cfg = ChainConfig(**{**cfg.__dict__, "rpc_url": args.rpc})
 
-    # sink: scrittura su file + (opzionale) deep stage inline
+    # sink: scrittura su file + (opzionale) deep stage inline + (opzionale) store/emit
     sink = None
     handle = None
     if args.emit or args.deep:
@@ -71,6 +91,15 @@ async def _run_backfill(args: argparse.Namespace) -> int:
             sink = deep_sink(dcfg, write)
         else:
             sink = write
+
+    if getattr(args, "store", False):
+        persist = _make_store_sink()
+        prev = sink
+        async def _tee(finding):           # scrive sia su file (se attivo) sia nello store
+            if prev is not None:
+                await prev(finding)
+            await persist(finding)
+        sink = _tee
 
     chain = EvmChain(cfg)
     try:
@@ -87,6 +116,16 @@ async def _run_backfill(args: argparse.Namespace) -> int:
         await chain.aclose()
 
     _print_scan_stats(cfg, start, end, stats, args.out if (args.emit or args.deep) else "(nessun file)")
+    return 0
+
+
+def _run_serve(args: argparse.Namespace) -> int:
+    """Avvia l'API di lettura (store da SCOUT_STORE). Sola lettura sui finding."""
+    import uvicorn
+
+    from scout.api.app import create_app
+
+    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="info")
     return 0
 
 
@@ -446,6 +485,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--rpc", default=None)
     b.add_argument("--out", default="out/findings.jsonl")
     b.add_argument("--emit", action="store_true", help="scrive i finding su file")
+    b.add_argument("--store", action="store_true",
+                   help="persiste i finding nello store (SCOUT_STORE) e li emette su Redis se REDIS_URL e' settato")
     b.add_argument("--discover", choices=["direct", "logs"], default="logs",
                    help="direct = solo creazioni top-level; logs = anche factory (default)")
     b.add_argument("--concurrency", type=int, default=6,
@@ -457,6 +498,11 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--deep-static", action="store_true",
                    help="deep stage solo statica+piano (niente LLM/PoC)")
     b.set_defaults(func=lambda a: asyncio.run(_run_backfill(a)))
+
+    sv = sub.add_parser("serve", help="avvia l'API di lettura dei finding (FastAPI/uvicorn)")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.set_defaults(func=_run_serve)
 
     d = sub.add_parser("deep", help="arricchisce un jsonl di finding col deep stage (offline)")
     d.add_argument("--in", dest="inp", required=True, help="findings.jsonl prodotto dal fast path")
