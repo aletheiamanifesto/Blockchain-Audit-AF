@@ -146,6 +146,25 @@ lo *spender* che rende quell'approvazione sfruttabile.
 | 2d | Privilege analyzer (ruoli/timelock/multisig) | tutte | **fatto in gran parte** (R06/R10/R12/R08 + governance-topology) |
 | router | Call esterna arbitraria (approval/funds drain) | router/multicall-executor | **fatto** (classe `router` + **S-R15 source-grade**; invarianti NO-STANDING-FUNDS / TARGET-ALLOWLISTED; bytecode non affidabile → non spedito) |
 | allowance | Allowance sweeper (allowance sniping, lato audit) | spender/router con `transferFrom` | **fatto** (**S-R16 source-grade**: `transferFrom(from arbitrario,…)` senza guardia né firma → ponte a `INV-ROUTER-NO-STANDING-FUNDS`; front-running `approve` in mempool = fuori ambito, esecuzione offensiva) |
+| allowance | Esposizione da allowance (lato vittima, quantificazione) | owner che hanno approvato uno spender drenabile | **fatto** (`scout/enrich/allowance.py` + `scout allowance`: scopre dai log `Approval`/`ApprovalForAll`/Permit2, **rilegge fresche** le `allowance()`, scarta scadute/revocate/honeypot, incrocia con R15/R16 → rischio + report. Read-only, non drena) |
+
+### Esposizione da allowance — lato vittima (quantificazione, non esecuzione)
+`scout/enrich/allowance.py` + `scout allowance <spender>`: dato uno spender che un detector
+ha già segnalato drenabile (R15/R16), risponde a *CHI è esposto* — quanti owner hanno
+un'approvazione **viva** verso quello spender — per mettere la superficie reale di un
+allowance-sniping nel report. **Read-only**: legge log e fa `eth_call allowance(...)`; non
+costruisce né firma transazioni. Trappole gestite esplicitamente (in ordine di frequenza):
+il log serve **solo** a scoprire le coppie (owner, token), il valore vivo viene **sempre** da
+una rilettura fresca di `allowance()` → copre allowance **parziale**, **revoca** `approve(0)`,
+**già consumata**; l'**honeypot** (Approval falso) cade perché la verifica reverte → `unverifiable`,
+non contata; **Permit2** (`0x0000…78BA3`, evento e `allowance(owner,token,spender)` con
+**scadenza** uint48) → le scadute scartate; **blacklist/pausa** (USDT/USDC), **fee-on-transfer**,
+**rebasing**, **proxy upgradeable** → non assunti in silenzio, sono **caveat** del report;
+**getLogs** inaffidabile (BSC public node) → range **suddiviso ricorsivamente**, i buchi non
+recuperati segnati (`gaps`, `scanned_ok=False`, conteggio = floor). `coverage_note`: i grant
+**EIP-2612 permit** senza evento `Approval` e le approvazioni **ERC721 a singolo tokenId** non
+sono scopribili dai log → assenza ≠ sicurezza. Verificato live end-to-end (Ethereum, finestra
+120 blocchi, spender=Permit2): 103 owner con allowance viva, 87 illimitate, 0 non verificabili.
 
 ### Motore dinamico (onesto)
 Non sintesi generale di exploit: **harness templati per pattern**, istanziati sul

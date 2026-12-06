@@ -215,6 +215,49 @@ def _run_governance(args: argparse.Namespace) -> int:
     return asyncio.run(go())
 
 
+def _run_allowance(args: argparse.Namespace) -> int:
+    """Esposizione da allowance (lato vittima): chi ha un'approvazione viva verso uno
+    spender segnalato drenabile. Read-only: legge log + allowance() fresche, non drena."""
+    from scout.enrich.allowance import scan_spender_exposure
+
+    async def go() -> int:
+        cfg = CHAINS[args.chain]
+        chain = EvmChain(cfg)
+        try:
+            head = await chain.head()
+            frm = args.from_block if args.from_block is not None else max(0, head - args.window)
+            to = args.to_block
+            rules = [r.strip() for r in (args.rule or "").split(",") if r.strip()]
+            rep = await scan_spender_exposure(
+                chain, args.spender, frm, to,
+                include_permit2=not args.no_permit2, spender_rule_ids=rules,
+            )
+        finally:
+            await chain.aclose()
+        print(f"spender      {rep.spender}")
+        print(f"chain        {cfg.name} (id {rep.chain_id})   blocchi {rep.from_block}..{rep.to_block}")
+        print(f"RISCHIO      {rep.risk.upper()}")
+        for r in rep.risk_reasons:
+            print(f"  - {r}")
+        print(f"owner esposti {rep.victims}  (illimitate: {rep.unlimited_count})  "
+              f"non verificabili: {rep.unverifiable}  permit2 scaduti: {rep.expired_permit2}")
+        if not rep.scanned_ok:
+            print(f"scan PARZIALE: {len(rep.gaps)} range non recuperati -> i conteggi sono un floor")
+        if rep.exposures:
+            print("esposizioni (prime 20):")
+            for e in rep.exposures[:20]:
+                amt = "TUTTI i token" if e.amount < 0 else ("illimitata" if e.unlimited else str(e.amount))
+                exp = f"  scade@{e.expiration}" if e.expiration else ""
+                print(f"  - [{e.kind:8}] owner {e.owner}  token {e.token}  -> {amt}{exp}")
+        print("caveat:")
+        for c in rep.caveats:
+            print(f"  ! {c}")
+        print(f"copertura: {rep.coverage_note}")
+        return 0
+
+    return asyncio.run(go())
+
+
 def _run_source(args: argparse.Namespace) -> int:
     """Source ingestion via Sourcify: verifica, risolve i proxy (custom inclusi), ABI/storage."""
     from scout.ingest.source import fetch_source_http
@@ -481,6 +524,16 @@ def main(argv: list[str] | None = None) -> int:
     iv.add_argument("--chain", default="ethereum", help="chain del registro (default: ethereum)")
     iv.add_argument("--rpc", default=None, help="URL RPC ad-hoc (scavalca --chain)")
     iv.set_defaults(func=_run_invariants)
+
+    al = sub.add_parser("allowance", help="esposizione da allowance (lato vittima): chi e' esposto a uno spender drenabile")
+    al.add_argument("spender", help="indirizzo dello spender (contratto segnalato R15/R16)")
+    al.add_argument("--chain", default="ethereum", choices=sorted(CHAINS))
+    al.add_argument("--from", dest="from_block", type=int, default=None, help="blocco iniziale (default: head-window)")
+    al.add_argument("--to", dest="to_block", type=int, default=None, help="blocco finale (default: head)")
+    al.add_argument("--window", type=int, default=50000, help="blocchi dietro la testa se --from assente")
+    al.add_argument("--no-permit2", dest="no_permit2", action="store_true", help="salta lo scan Permit2")
+    al.add_argument("--rule", default=None, help="rule_id dello spender, separati da virgola (es. R16_ALLOWANCE_SWEEP)")
+    al.set_defaults(func=_run_allowance)
 
     sc = sub.add_parser("source", help="source ingestion via Sourcify: verifica, risolve i proxy (custom inclusi), ABI/storage")
     sc.add_argument("address", help="indirizzo del contratto/proxy")
