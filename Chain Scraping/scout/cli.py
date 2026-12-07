@@ -174,13 +174,19 @@ def _run_deep(args: argparse.Namespace) -> int:
 
     abi_tally: dict[str, int] = {}
     enriched = findings
+    force_rules = {r.strip() for r in args.rules.split(",") if r.strip()} if args.rules else set()
 
     # 1. ABI offline (evmole): sempre, a prescindere da baaf. Trasforma i finding
     #    da "sospetto" a "chiamabile" (selettore, firma, mutabilita'). Un eth_getCode
-    #    per contratto, nessun costo.
+    #    per contratto, nessun costo. Con --rules estende oltre i bucket DEEP/ALERT.
     if not args.no_abi:
-        print("[deep] recupero ABI offline (evmole)...")
-        enriched, abi_tally = enrich_many_abi(enriched, rpc_map=rpc_map, on_event=print)
+        if force_rules:
+            print(f"[deep] recupero ABI offline (evmole); --rules forza {sorted(force_rules)}...")
+        else:
+            print("[deep] recupero ABI offline (evmole)...")
+        enriched, abi_tally = enrich_many_abi(
+            enriched, rpc_map=rpc_map, force_rules=force_rules, on_event=print
+        )
 
     # 2. motore baaf (fork/source/LLM): solo se davvero disponibile e non --abi-only.
     baaf_ok, baaf_msg = baaf_diagnostic()
@@ -587,6 +593,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="solo recupero ABI offline (evmole): salta il motore baaf (fork/source/LLM)")
     d.add_argument("--no-abi", action="store_true",
                    help="salta il recupero ABI offline (solo motore baaf, se disponibile)")
+    d.add_argument("--rules", default=None,
+                   help="forza l'ABI sui finding con questi rule_id a prescindere dal bucket "
+                        "(lista separata da virgole, es. R14,R01,R16,R06). Default: solo DEEP/ALERT")
     d.set_defaults(func=_run_deep)
 
     c = sub.add_parser("chains", help="matrice di copertura fast path x deep stage")

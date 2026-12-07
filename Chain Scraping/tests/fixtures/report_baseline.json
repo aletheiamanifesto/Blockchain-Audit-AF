@@ -193,7 +193,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -233,12 +233,15 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.4,
         "evidence": {
           "has_calldataload": true,
           "has_sload": true
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R03_DELEGATECALL",
         "selector": null,
         "severity": "low",
@@ -249,6 +252,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -447,7 +451,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -458,7 +462,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -487,6 +491,8 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.58,
         "evidence": {
           "functions": [
@@ -494,6 +500,7 @@
           ]
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R05_TX_ORIGIN",
         "selector": null,
         "severity": "medium",
@@ -504,6 +511,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -688,7 +696,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -699,7 +707,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -728,6 +736,8 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.45,
         "evidence": {
           "category": null,
@@ -739,6 +749,7 @@
           "twap_detected": false
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R13_SPOT_PRICE_ORACLE",
         "selector": null,
         "severity": "medium",
@@ -749,6 +760,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -950,7 +962,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -961,7 +973,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -990,17 +1002,22 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.5,
         "evidence": {
           "eip6780": true
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R04_SELFDESTRUCT",
         "selector": null,
         "severity": "low",
         "title": "SELFDESTRUCT presente (post EIP-6780: non distrugge il codice)"
       },
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.55,
         "evidence": {
           "eip6780": true,
@@ -1009,6 +1026,7 @@
           ]
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R08_UNPROTECTED_SELFDESTRUCT",
         "selector": null,
         "severity": "high",
@@ -1019,6 +1037,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -1220,7 +1239,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "deep",
       "components": [
@@ -1231,7 +1250,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -1260,6 +1279,8 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.68,
         "evidence": {
           "functions": [
@@ -1270,6 +1291,7 @@
           "writes_storage": true
         },
         "function": "initialize(address)",
+        "function_source": "heuristic",
         "rule_id": "R01_UNPROTECTED_INIT",
         "selector": null,
         "severity": "high",
@@ -1280,6 +1302,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -1493,7 +1516,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "deep",
       "components": [
@@ -1504,7 +1527,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -1533,6 +1556,8 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.66,
         "evidence": {
           "functions": [
@@ -1541,6 +1566,7 @@
           "reads_caller": false
         },
         "function": "upgradeTo(address)",
+        "function_source": "heuristic",
         "rule_id": "R06_UNPROTECTED_UPGRADE",
         "selector": null,
         "severity": "critical",
@@ -1551,6 +1577,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -1760,7 +1787,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -1800,18 +1827,23 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.4,
         "evidence": {
           "has_calldataload": true,
           "has_sload": true
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R03_DELEGATECALL",
         "selector": null,
         "severity": "low",
         "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
       },
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.58,
         "evidence": {
           "functions": [
@@ -1819,6 +1851,7 @@
           ]
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R05_TX_ORIGIN",
         "selector": null,
         "severity": "medium",
@@ -1829,6 +1862,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -2013,7 +2047,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -2024,7 +2058,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -2053,12 +2087,15 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.4,
         "evidence": {
           "has_calldataload": true,
           "has_sload": true
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R03_DELEGATECALL",
         "selector": null,
         "severity": "low",
@@ -2069,6 +2106,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -2282,7 +2320,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "deep",
       "components": [
@@ -2293,7 +2331,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -2322,18 +2360,23 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.4,
         "evidence": {
           "has_calldataload": true,
           "has_sload": true
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R03_DELEGATECALL",
         "selector": null,
         "severity": "low",
         "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
       },
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.66,
         "evidence": {
           "functions": [
@@ -2343,6 +2386,7 @@
           "reads_caller": false
         },
         "function": "upgradeTo(address)",
+        "function_source": "heuristic",
         "rule_id": "R06_UNPROTECTED_UPGRADE",
         "selector": null,
         "severity": "critical",
@@ -2353,6 +2397,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -2539,7 +2584,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -2550,7 +2595,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -2579,6 +2624,8 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.5,
         "evidence": {
           "category": "erc4626_vault",
@@ -2592,6 +2639,7 @@
           "self_balance_via": "balanceOf(address(this))"
         },
         "function": "convertToShares(uint256)",
+        "function_source": "heuristic",
         "rule_id": "R11_DONATION_MANIPULABLE_RATE",
         "selector": null,
         "severity": "medium",
@@ -2602,6 +2650,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -2800,7 +2849,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -2840,18 +2889,23 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.4,
         "evidence": {
           "has_calldataload": true,
           "has_sload": true
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R03_DELEGATECALL",
         "selector": null,
         "severity": "low",
         "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
       },
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.5,
         "evidence": {
           "category": "erc4626_vault",
@@ -2865,6 +2919,7 @@
           "self_balance_via": "balanceOf(address(this))"
         },
         "function": "totalAssets()",
+        "function_source": "heuristic",
         "rule_id": "R11_DONATION_MANIPULABLE_RATE",
         "selector": null,
         "severity": "medium",
@@ -2875,6 +2930,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -3059,7 +3115,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -3070,7 +3126,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -3099,6 +3155,8 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.45,
         "evidence": {
           "cei_function": null,
@@ -3113,6 +3171,7 @@
           "reentrancy_guard": false
         },
         "function": "safeMint(address)",
+        "function_source": "heuristic",
         "rule_id": "R14_CALLBACK_REENTRANCY_MINT",
         "selector": null,
         "severity": "medium",
@@ -3123,6 +3182,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -3321,7 +3381,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -3361,18 +3421,23 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.4,
         "evidence": {
           "has_calldataload": true,
           "has_sload": true
         },
         "function": null,
+        "function_source": null,
         "rule_id": "R03_DELEGATECALL",
         "selector": null,
         "severity": "low",
         "title": "delegatecall verso target dinamico (non proxy riconosciuto)"
       },
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.5,
         "evidence": {
           "category": "erc4626_vault",
@@ -3386,6 +3451,7 @@
           "self_balance_via": "balanceOf(address(this))"
         },
         "function": "totalAssets()",
+        "function_source": "heuristic",
         "rule_id": "R11_DONATION_MANIPULABLE_RATE",
         "selector": null,
         "severity": "medium",
@@ -3396,6 +3462,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }
@@ -3597,7 +3664,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.1",
+    "schema_": "scout.finding.v1.2",
     "score": {
       "bucket": "noise",
       "components": [
@@ -3608,7 +3675,7 @@
         },
         {
           "name": "tvl_factor",
-          "note": "TVL $0 (x1.0)",
+          "note": "TVL non misurato, fattore neutro (x1.0)",
           "value": 1.0
         },
         {
@@ -3637,6 +3704,8 @@
     },
     "signals": [
       {
+        "capability": null,
+        "capability_reason": null,
         "confidence": 0.55,
         "evidence": {
           "functions": [
@@ -3645,6 +3714,7 @@
           "note": "burn-from-pool / accounting desync: confermare su fork chi puo' chiamarlo"
         },
         "function": "burn(uint256)",
+        "function_source": "heuristic",
         "rule_id": "R12_UNPROTECTED_BURN",
         "selector": null,
         "severity": "high",
@@ -3655,6 +3725,7 @@
     "tvl": {
       "assets": [],
       "confidence": "none",
+      "known": false,
       "method": "none",
       "usd_estimate": 0.0
     }

@@ -17,7 +17,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "scout.finding.v1.1"  # v1.1: aggiunto effective_risk (additivo, nullable)
+SCHEMA_VERSION = "scout.finding.v1.2"  # v1.2: capability + function_source + tvl.known (additivi)
+# v1.1: aggiunto effective_risk (additivo, nullable)
 RULE_SET_VERSION = "2026.12.1"
 
 
@@ -96,6 +97,54 @@ class ContractRef(_Base):
     sono dedotti dal codice dell'implementazione puntata (questo indirizzo)."""
 
 
+# --------------------------------------------------------------------------- #
+# capability: la DESCRIZIONE dell'effetto della funzione trovata, non la sua
+# esecuzione. Dice cosa fa (effect), da dove arriva l'autorizzazione (source), se
+# e' protetta (guard), la natura temporale (time_class), e se e' stata confermata.
+# Enum CHIUSI. Nessuna calldata, nessun destinatario, nessuna stima di profitto:
+# e' tassonomia di vulnerabilita' (lato audit), non una ricetta d'attacco.
+# --------------------------------------------------------------------------- #
+class CapEffect(_Base):
+    kind: Literal["pull", "mint", "burn", "upgrade", "selfdestruct", "arbitrary_call"]
+    target: str | None = None    # indirizzo bersaglio se STATICAMENTE noto, altrimenti null
+    amount: str | None = None    # importo solo se LETTO on-chain; mai stimato -> di norma null
+
+
+class CapSource(_Base):
+    kind: Literal["hole", "operator", "const", "expr"]
+    detail: str | None = None
+
+
+class CapGuard(_Base):
+    # mai "proven" per default: queste regole scattano sull'ASSENZA di guardia
+    status: Literal["none", "weak", "proven"]
+    evidence: str | None = None
+
+
+class CapConfirm(_Base):
+    # offline (ABI dal bytecode) resta "unconfirmed"; confirmed/refuted li scrive
+    # solo la conferma dinamica (PoC su fork), non questo stadio
+    status: Literal["unconfirmed", "confirmed", "refuted"]
+    detail: str | None = None
+
+
+class CapEntry(_Base):
+    selector: str                 # 0x + 8 hex, dal dispatcher (certo)
+    signature: str | None = None  # nome(tipi) se noto, altrimenti selector(tipi)
+    mutability: str | None = None  # payable|view|nonpayable|pure|unknown (da evmole)
+    args: list[str] = Field(default_factory=list)  # TIPI degli argomenti, non valori
+
+
+class Capability(_Base):
+    rule_id: str
+    effect: CapEffect
+    source: CapSource
+    guard: CapGuard
+    time_class: Literal["race", "persistent", "camp"]
+    confirm: CapConfirm
+    entry: CapEntry
+
+
 class Signal(_Base):
     rule_id: str
     severity: Severity
@@ -103,6 +152,16 @@ class Signal(_Base):
     title: str
     function: str | None = None
     selector: str | None = None
+    function_source: Literal["heuristic", "evmole"] | None = None
+    """Provenienza di `function`: 'heuristic' = nome dedotto da tabella selettori del
+    fast path; 'evmole' = selettore CONFERMATO nell'ABI dal bytecode. La calldata si
+    costruisce solo da un selettore 'evmole', mai da un nome 'heuristic'."""
+    capability: Capability | None = None
+    """Descrizione dell'effetto, popolata dal deep stage quando l'ABI c'e'. null se la
+    regola non ha template o se l'ABI non ha confermato il selettore (vedi reason)."""
+    capability_reason: str | None = None
+    """Perche' capability e' null (regola senza template / ABI non recuperata). Mai
+    vuoto quando capability e' null dopo il deep; null se capability c'e'."""
     evidence: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -115,6 +174,9 @@ class Asset(_Base):
 
 class Tvl(_Base):
     usd_estimate: float
+    known: bool = False
+    """False = NON misurato (usd_estimate non significativo, fattore neutro nello score).
+    True = misurato col `method` indicato. Distingue 'zero dollari' da 'non misurato'."""
     confidence: Confidence = Confidence.NONE
     method: Literal[
         "receipt_transfers+multicall", "pair_reserves", "balance_snapshot", "none"

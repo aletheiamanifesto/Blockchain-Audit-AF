@@ -246,6 +246,8 @@ def enrich_signals(
 
     Ritorna una NUOVA lista di segnali (gli originali non vengono mutati) + statistiche.
     """
+    from scout.enrich.capability import derive_capability
+
     by_sel = index_by_selector(funcs)
     stats = EnrichStats(functions_recovered=len(funcs), signals_total=len(signals))
     out: list[Signal] = []
@@ -267,23 +269,36 @@ def enrich_signals(
             if primary is None or (sig.function and sg == sig.function):
                 primary = fn
 
-        if not matched:
-            out.append(sig)
-            continue
-
-        abi_ev = [f.as_dict() for f in matched]
-        new_ev = dict(sig.evidence) if isinstance(sig.evidence, dict) else {}
-        new_ev["abi"] = abi_ev
-        new_ev["abi_source"] = "evmole"
-        update: dict[str, Any] = {"evidence": new_ev}
+        # function_source: 'evmole' se il selettore e' confermato nell'ABI, altrimenti
+        # 'heuristic' (nome dedotto dalla tabella del fast path), None se niente funzione.
         if primary is not None:
-            update["selector"] = primary.selector
-            # arricchisco la firma del segnale con la mutabilita' certa dal codice
-            if primary.signature and not sig.function:
-                update["function"] = primary.signature
+            function_source = "evmole"
+        elif sig.function:
+            function_source = sig.function_source or "heuristic"
+        else:
+            function_source = sig.function_source
+
+        # capability: derivata da (regola + ABI primaria). null + reason se manca.
+        cap, reason = derive_capability(sig, primary)
+
+        update: dict[str, Any] = {
+            "function_source": function_source,
+            "capability": cap,
+            "capability_reason": reason,
+        }
+
+        if matched:
+            new_ev = dict(sig.evidence) if isinstance(sig.evidence, dict) else {}
+            new_ev["abi"] = [f.as_dict() for f in matched]
+            new_ev["abi_source"] = "evmole"
+            update["evidence"] = new_ev
+            if primary is not None:
+                update["selector"] = primary.selector
+                if primary.signature and not sig.function:
+                    update["function"] = primary.signature
+            stats.signals_enriched += 1
+            stats.selectors_matched += len(matched)
 
         out.append(sig.model_copy(update=update))
-        stats.signals_enriched += 1
-        stats.selectors_matched += len(matched)
 
     return out, stats

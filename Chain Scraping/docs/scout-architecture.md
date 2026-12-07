@@ -16,11 +16,16 @@ Versione documento: 1.0 — rule set `2026.12.1`
 > ciclo end-to-end (scrape → store → API → feedback → calibrazione) è descritto in
 > **[`docs/service.md`](service.md)**. Il **deep stage** ha due passi: (1) recupero ABI
 > *offline* dal bytecode via **evmole** (`deep/abi_stage.py` + `enrich/abi.py`) che riempie
-> selettore, firma e mutabilità di ogni segnale — gira senza `baaf`, senza chiavi, con un
-> solo `eth_getCode`; (2) il motore `baaf` (fork/source/PoC) quando è installato e
-> disponibile. Non esiste `docker/`; i test girano senza docker (`SCOUT_STORE=sqlite`
-> + fakeredis). Le fasi *executor/exit-route/profittabilità* NON sono implementate per
-> scelta: scout resta **read-only, detection + report**.
+> selettore, firma e mutabilità di ogni segnale e ne deriva un blocco **`capability`**
+> (`enrich/capability.py`: effect/source/guard/time_class/confirm/entry, enum chiusi) —
+> gira senza `baaf`, senza chiavi, con un solo `eth_getCode`; `deep --rules R14,…` forza
+> l'arricchimento oltre i bucket DEEP/ALERT; (2) il motore `baaf` (fork/source/PoC) quando
+> è installato e disponibile. Schema **v1.2** (additivo su v1.1): `signal.capability`,
+> `signal.capability_reason`, `signal.function_source` (`heuristic`|`evmole`), `tvl.known`.
+> Non esiste `docker/`; i test girano senza docker (`SCOUT_STORE=sqlite` + fakeredis). Le
+> fasi *executor/exit-route/profittabilità* NON sono implementate per scelta: scout resta
+> **read-only, detection + report** — `capability` descrive l'effetto, non costruisce
+> calldata né stima profitto.
 
 ---
 
