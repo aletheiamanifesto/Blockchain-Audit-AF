@@ -1,5 +1,7 @@
 [
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -193,7 +195,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -254,10 +256,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -451,7 +456,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -513,10 +518,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -696,7 +704,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -762,10 +770,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -962,7 +973,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -1039,10 +1050,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -1239,7 +1253,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "deep",
       "components": [
@@ -1304,10 +1318,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -1516,7 +1533,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "deep",
       "components": [
@@ -1579,10 +1596,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -1787,7 +1807,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -1864,10 +1884,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -2047,7 +2070,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -2108,10 +2131,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -2320,7 +2346,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "deep",
       "components": [
@@ -2399,10 +2425,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -2584,7 +2613,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -2652,10 +2681,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -2849,7 +2881,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -2932,10 +2964,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -3115,7 +3150,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -3184,10 +3219,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -3381,7 +3419,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -3464,10 +3502,13 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   },
   {
+    "capability": null,
+    "capability_reason": null,
     "chain": {
       "block": 21000000,
       "block_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -3664,7 +3705,7 @@
       "source": null
     },
     "revision": 1,
-    "schema_": "scout.finding.v1.2",
+    "schema_": "scout.finding.v1.3",
     "score": {
       "bucket": "noise",
       "components": [
@@ -3727,6 +3768,7 @@
       "confidence": "none",
       "known": false,
       "method": "none",
+      "reason": "TVL non richiesto per questo run (snapshot saldi non eseguito): fattore neutro nello score, non zero dollari",
       "usd_estimate": 0.0
     }
   }

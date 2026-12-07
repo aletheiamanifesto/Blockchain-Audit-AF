@@ -91,11 +91,14 @@ def test_guard_weak_on_uups_declass():
     assert cap.guard.status != "proven"    # mai proven per default
 
 
-def test_guard_weak_on_spot_oracle():
+def test_spot_oracle_r13_is_no_template():
+    """R13 segnala una CHIAMATA a un oracolo esterno (getReserves/quote), non una
+    funzione dispatchata: niente entry ABI -> capability null + reason, mai inventata."""
     fn = _abi("0x0902f1ac", "", "view", "getReserves", "getReserves()")
-    cap, _ = derive_capability(_sig("R13_SPOT_PRICE_ORACLE", "getReserves()"), fn)
-    assert cap.effect.kind == "arbitrary_call"
-    assert cap.guard.status == "weak"      # base_guard del template
+    cap, reason = derive_capability(_sig("R13_SPOT_PRICE_ORACLE", "getReserves()"), fn)
+    assert cap is None                     # anche con un'ABI in mano: non e' il suo selettore
+    assert reason and "R13" in reason      # non vuoto e cita la regola
+    assert not has_template("R13_SPOT_PRICE_ORACLE")
 
 
 def test_guard_never_proven():
@@ -106,6 +109,22 @@ def test_guard_never_proven():
 
 
 # --- caso null: regola senza template / ABI non confermata ------------------ #
+@pytest.mark.parametrize("rule", [
+    "R03_DELEGATECALL", "R04_SELFDESTRUCT", "R05_TX_ORIGIN", "R13_SPOT_PRICE_ORACLE",
+])
+def test_no_template_reason_non_empty_and_cites_rule(rule):
+    """Criterio 3: per ogni regola senza template la reason e' non vuota E cita la
+    regola. Vale anche con un'ABI plausibile in mano (il template manca comunque)."""
+    fn = _abi("0xa9059cbb", "address,uint256", "nonpayable", "transfer", "transfer(address,uint256)")
+    short = rule.split("_", 1)[0]
+    for abi in (None, fn):                       # con e senza ABI: sempre null + reason
+        cap, reason = derive_capability(_sig(rule, "transfer(address,uint256)"), abi)
+        assert cap is None
+        assert reason and reason.strip()         # mai vuoto / mai solo spazi
+        assert short in reason                   # cita la regola (es. "R03")
+    assert not has_template(rule)
+
+
 def test_no_template_rules_null_with_reason():
     fn = _abi("0xa9059cbb", "address,uint256", "nonpayable", "transfer", "transfer(address,uint256)")
     for rule in ("R03_DELEGATECALL", "R04_SELFDESTRUCT", "R05_TX_ORIGIN",
@@ -119,7 +138,9 @@ def test_no_template_rules_null_with_reason():
 def test_template_but_abi_missing_null_with_reason():
     cap, reason = derive_capability(_sig("R06_UNPROTECTED_UPGRADE", "upgradeTo(address)"), None)
     assert cap is None
-    assert "ABI non recuperata" in reason
+    assert reason and reason.strip()                   # mai vuoto
+    assert "R06_UNPROTECTED_UPGRADE" in reason          # cita la regola
+    assert "ABI" in reason                              # dice che il problema e' l'ABI
 
 
 # --- integrazione con enrich_signals (ABI reale) ---------------------------- #
@@ -189,3 +210,60 @@ def test_force_rules_matches_short_code():
     # codice non correlato: non forza
     out_no, _ = enrich_many_abi([noise], rpc_map={}, force_rules={"R06"})
     assert out_no[0].stage == Stage.FAST
+
+
+# --- capability a livello FINDING (intervento 1) ---------------------------- #
+def _sig_with_cap(rule_id: str, sev: Severity, abi_fn) -> Signal:
+    """Un segnale con capability derivata (riusa derive_capability, niente mock)."""
+    cap, _ = derive_capability(
+        _sig(rule_id, abi_fn.signature, {"reads_caller": False}), abi_fn)
+    return Signal(rule_id=rule_id, severity=sev, confidence=0.7, title="t",
+                  function=abi_fn.signature, capability=cap)
+
+
+def test_finding_capability_primary_rule_wins():
+    """Due segnali con capability diverse: vince quella della REGOLA PRIMARIA
+    (severita' massima via primary_rule_from_signals), non la prima in lista."""
+    from scout.deep.abi_stage import finding_capability
+
+    mint = _abi("0x40c10f19", "address,uint256", "nonpayable", "mint", "mint(address,uint256)")
+    upg = _abi("0x3659cfe6", "address", "payable", "upgradeTo", "upgradeTo(address)")
+    # mint HIGH e' PRIMA in lista, ma upgrade CRITICAL deve vincere come primaria.
+    s_mint = _sig_with_cap("R10_UNPROTECTED_MINT", Severity.HIGH, mint)
+    s_upg = _sig_with_cap("R06_UNPROTECTED_UPGRADE", Severity.CRITICAL, upg)
+    cap, reason = finding_capability([s_mint, s_upg])
+    assert reason is None
+    assert cap is not None
+    assert cap.rule_id == "R06_UNPROTECTED_UPGRADE"    # la critica, non la prima
+    assert cap.effect.kind == "upgrade"
+
+
+def test_finding_capability_zero_signals_null_reason():
+    """Nessun segnale con capability -> (None, reason non vuoto). Mai stringa vuota."""
+    from scout.deep.abi_stage import finding_capability
+
+    # R05 (no template) + R13 (no template): nessuno porta capability.
+    s1 = Signal(rule_id="R05_TX_ORIGIN", severity=Severity.MEDIUM, confidence=0.5,
+                title="t", capability=None, capability_reason="R05: anti-pattern")
+    s2 = Signal(rule_id="R13_SPOT_PRICE_ORACLE", severity=Severity.LOW, confidence=0.4,
+                title="t", capability=None, capability_reason="R13: oracolo esterno")
+    cap, reason = finding_capability([s1, s2])
+    assert cap is None
+    assert reason and reason.strip()                   # mai vuoto
+
+
+def test_finding_level_capability_schema_roundtrip():
+    """Un finding con capability a livello finding fa round-trip JSON senza perdite."""
+    import json
+
+    mint = _abi("0x40c10f19", "address,uint256", "nonpayable", "mint", "mint(address,uint256)")
+    cap, _ = derive_capability(
+        _sig("R10_UNPROTECTED_MINT", "mint(address,uint256)", {"reads_caller": False}), mint)
+    f = _finding("R10_UNPROTECTED_MINT", Bucket.DEEP, "0xcap")
+    f = f.model_copy(update={"capability": cap, "capability_reason": None})
+    raw = f.model_dump_json()
+    back = Finding.model_validate(json.loads(raw))
+    assert back.capability is not None
+    assert back.capability.rule_id == "R10_UNPROTECTED_MINT"
+    assert back.capability.entry.selector == "0x40c10f19"
+    assert back.capability_reason is None

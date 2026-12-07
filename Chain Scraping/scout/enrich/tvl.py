@@ -19,10 +19,19 @@ stesso risultato, sempre (vedi test).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from scout.chains.evm import EvmChain
 from scout.contract.schema import Asset, Confidence, Tvl
+
+# gli URL RPC contengono la chiave API: NON devono mai finire in un campo persistito
+# (reason va su jsonl/artefatti). Redigiamo qualunque URL dal messaggio d'errore.
+_URL_RE = re.compile(r"https?://\S+")
+
+
+def _safe_err(exc: Exception) -> str:
+    return _URL_RE.sub("<rpc>", str(exc))[:100]
 
 
 @dataclass(frozen=True)
@@ -69,7 +78,8 @@ TOKENS: dict[int, list[Token]] = {
     ],
 }
 
-_BALANCE_OF = "0x70a08231"  # balanceOf(address)
+_BALANCE_OF = "0x70a08231"    # balanceOf(address)
+_TOTAL_SUPPLY = "0x18160ddd"  # totalSupply() -> segnale di "e' un token misurabile"
 
 
 def _to_units(raw: int, decimals: int) -> float:
@@ -80,20 +90,52 @@ def _block_tag(block: int | None) -> str:
     return "latest" if block is None else hex(block)
 
 
+# cache per (chain_id, address, block): lo stesso indirizzo in piu' regole/finding non
+# deve generare piu' giri RPC. Deterministico: (id,addr,block) -> stesso Tvl.
+_CACHE: dict[tuple[int, str, int | None], Tvl] = {}
+
+
+def _clear_cache() -> None:
+    _CACHE.clear()
+
+
 async def estimate_tvl(chain: EvmChain, address: str, block: int | None = None) -> Tvl:
     """Snapshot deterministico del valore custodito da `address` al blocco dato.
 
     usd_estimate = somma degli stablecoin (floor in USD, deterministico).
     Il nativo e i token volatili finiscono in `assets` come quantita' (usd=None).
+
+    known distingue "misurato" da "non misurabile/non richiesto":
+      - RPC giu'                             -> known=False + reason (mai 0.0 silenzioso)
+      - non espone totalSupply()/balanceOf() e non detiene saldi noti -> known=False + reason
+      - altrimenti                           -> known=True, method=balance_snapshot
+    Una sola chiamata per (chain, address, block): il resto viene dalla cache.
     """
+    key = (chain.cfg.id, address.lower(), block)
+    cached = _CACHE.get(key)
+    if cached is not None:
+        return cached
+
     tag = _block_tag(block)
     tokens = TOKENS.get(chain.cfg.id, [])
     data = address[2:].lower().rjust(64, "0")
 
-    calls: list[tuple[str, list]] = [("eth_getBalance", [address, tag])]
+    # totalSupply() del contratto stesso (misurabilita'), poi nativo + saldi stablecoin.
+    calls: list[tuple[str, list]] = [
+        ("eth_call", [{"to": address, "data": _TOTAL_SUPPLY}, tag]),
+        ("eth_getBalance", [address, tag]),
+    ]
     for t in tokens:
         calls.append(("eth_call", [{"to": t.address, "data": _BALANCE_OF + data}, tag]))
-    res = await chain.rpc.batch(calls)
+
+    try:
+        res = await chain.rpc.batch(calls)
+    except Exception as exc:  # noqa: BLE001 - RPC giu': NON misurato, non "zero"
+        tvl = Tvl(usd_estimate=0.0, known=False,
+                  reason=f"RPC non raggiungibile ({_safe_err(exc)}): TVL non misurato",
+                  confidence=Confidence.NONE, method="none")
+        _CACHE[key] = tvl
+        return tvl
 
     def _int(x) -> int:
         try:
@@ -101,16 +143,19 @@ async def estimate_tvl(chain: EvmChain, address: str, block: int | None = None) 
         except ValueError:
             return 0
 
+    total_supply_raw = res[0]
+    exposes_supply = isinstance(total_supply_raw, str) and total_supply_raw not in ("", "0x")
+
     assets: list[Asset] = []
     usd = 0.0
     has_value = False
 
-    native_wei = _int(res[0])
+    native_wei = _int(res[1])
     if native_wei > 0:
         has_value = True
         assets.append(Asset(token="native", symbol=None, amount=str(native_wei), usd=None))
 
-    for t, raw in zip(tokens, res[1:]):
+    for t, raw in zip(tokens, res[2:]):
         bal = _int(raw)
         if bal <= 0:
             continue
@@ -122,17 +167,29 @@ async def estimate_tvl(chain: EvmChain, address: str, block: int | None = None) 
         else:
             assets.append(Asset(token=t.address, symbol=t.symbol, amount=str(bal), usd=None))
 
+    # non e' un token (niente totalSupply) e non detiene nulla di noto: non misurabile.
+    if not exposes_supply and not has_value:
+        tvl = Tvl(usd_estimate=0.0, known=False,
+                  reason="il contratto non espone totalSupply()/balanceOf() e non detiene "
+                         "saldi noti al blocco: non misurabile come token/custodia",
+                  confidence=Confidence.NONE, method="none")
+        _CACHE[key] = tvl
+        return tvl
+
     if usd > 0:
         confidence = Confidence.HIGH          # dollari veri misurati
     elif has_value:
         confidence = Confidence.LOW           # valore non prezzato (nativo/token)
     else:
-        confidence = Confidence.NONE          # contratto vuoto
+        confidence = Confidence.NONE          # token misurabile ma vuoto (zero MISURATO)
 
-    return Tvl(
+    tvl = Tvl(
         usd_estimate=round(usd, 2),
         known=True,                 # misurato con balance_snapshot (anche se risulta 0$)
+        reason=None,
         confidence=confidence,
         method="balance_snapshot",
         assets=assets,
     )
+    _CACHE[key] = tvl
+    return tvl

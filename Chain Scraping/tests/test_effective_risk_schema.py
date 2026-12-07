@@ -57,14 +57,15 @@ def _base_finding(**over) -> Finding:
     return Finding(**kw)
 
 
-def test_schema_version_is_v1_2():
-    # v1.2: capability + function_source + tvl.known (tutti additivi, nullable/default)
-    assert SCHEMA_VERSION == "scout.finding.v1.2"
+def test_schema_version_is_v1_3():
+    # v1.3: capability a livello finding + tvl.reason (additivi, nullable/default)
+    assert SCHEMA_VERSION == "scout.finding.v1.3"
 
 
 def test_v1_1_payload_without_capability_still_parses():
-    """Retrocompatibilita': un payload v1.1 (senza capability/function_source/tvl.known)
-    resta valido e i nuovi campi tornano ai default."""
+    """Retrocompatibilita': un payload v1.1 (senza capability/function_source/tvl.known,
+    senza capability a livello finding, senza tvl.reason) resta valido e i nuovi campi
+    tornano ai default."""
     f = _base_finding()
     payload = json.loads(f.model_dump_json(by_alias=True))
     payload["schema"] = "scout.finding.v1.1"
@@ -73,9 +74,14 @@ def test_v1_1_payload_without_capability_still_parses():
         s.pop("capability_reason", None)
         s.pop("function_source", None)
     payload["tvl"].pop("known", None)
+    payload["tvl"].pop("reason", None)
+    payload.pop("capability", None)          # v1.3: capability a livello finding
+    payload.pop("capability_reason", None)
     f2 = Finding.model_validate(payload)
     assert f2.finding_id == f.finding_id
     assert f2.tvl.known is False
+    assert f2.tvl.reason is None
+    assert f2.capability is None and f2.capability_reason is None
     assert all(s.capability is None and s.function_source is None for s in f2.signals)
 
 

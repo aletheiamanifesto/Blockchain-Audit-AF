@@ -259,6 +259,90 @@ def _run_tvl(args: argparse.Namespace) -> int:
     return asyncio.run(go())
 
 
+# User-Agent custom: alcuni RPC pubblici (es. mainnet.base.org) rispondono 403 senza.
+_TARGET_UA = "scout-audit/1.0 (+whitehat-research)"
+# ordine di scansione multi-chain quando --chain e' assente (solo quelle nel registro).
+_TARGET_CHAIN_ORDER = ["ethereum", "base", "arbitrum", "optimism", "polygon", "bsc"]
+
+
+def _chain_with_ua(cfg: ChainConfig) -> EvmChain:
+    """EvmChain del registro ma con User-Agent custom sull'RPC (read-only)."""
+    from scout.chains.rpc import JsonRpc
+    chain = EvmChain(cfg)
+    try:
+        chain.rpc = JsonRpc(cfg.rpc_url, headers={"User-Agent": _TARGET_UA})
+    except Exception:  # noqa: BLE001 - se fallisce, resta l'RPC di default
+        pass
+    return chain
+
+
+def _run_target(args: argparse.Namespace) -> int:
+    """Ispezione mirata di un indirizzo: presenza multi-chain, proxy, ABI, view. Read-only."""
+    import json as _json
+
+    from scout.enrich.target import inspect_on_chain
+
+    if args.chain:
+        names = [args.chain]
+    else:
+        names = [n for n in _TARGET_CHAIN_ORDER if n in CHAINS]
+
+    async def go() -> int:
+        analyses: list[dict] = []
+        for name in names:
+            chain = _chain_with_ua(CHAINS[name])
+            try:
+                rec = await inspect_on_chain(chain, args.address, args.block)
+            except Exception as exc:  # noqa: BLE001 - una chain giu' non ferma le altre
+                rec = {"chain": name, "chain_id": CHAINS[name].id, "has_code": False,
+                       "error": str(exc)[:150]}
+            finally:
+                await chain.aclose()
+            analyses.append(rec)
+
+        with_code = [r for r in analyses if r.get("has_code")]
+        record = {
+            "kind": "target_inspection", "address": args.address,
+            "chains_scanned": names,
+            "chains_with_code": {r["chain"]: r["size_bytes"] for r in with_code},
+            "analyses": analyses,
+        }
+
+        # --- stampa leggibile ---
+        print(f"indirizzo    {args.address}")
+        if not with_code:
+            print(f"presenza     NESSUN codice su {len(names)} chain ({', '.join(names)})")
+        else:
+            pres = ", ".join(f"{r['chain']}({r['size_bytes']}B)" for r in with_code)
+            print(f"presenza     codice su {len(with_code)}/{len(names)} chain: {pres}")
+        for r in with_code:
+            print(f"\n[{r['chain']}]  {r['size_bytes']} byte")
+            px = r.get("proxy") or {}
+            if px.get("type"):
+                print(f"  proxy      {px['type']} -> impl {px.get('implementation')}")
+            tf = (r.get("deep") or {}).get("tool_findings") or [{}]
+            abi = tf[0]
+            if abi.get("status") == "ok":
+                print(f"  ABI        {abi['functions']} funzioni ({abi['named']} note) "
+                      f"@ {abi['address_analyzed']}")
+                surf = abi.get("callable_surface") or []
+                shown = ", ".join(s.get("signature") or s.get("selector") for s in surf[:8])
+                print(f"  superficie {shown}{' ...' if abi.get('surface_truncated') else ''}")
+            else:
+                print(f"  ABI        {abi.get('status')}")
+            views = {k: v for k, v in (r.get("views") or {}).items() if not k.startswith('_')}
+            if views:
+                print("  view       " + "  ".join(f"{k}={v!r}" for k, v in views.items()))
+
+        if args.out:
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out).write_text(_json.dumps(record, indent=2, ensure_ascii=False))
+            print(f"\nrecord       {args.out}")
+        return 0 if with_code else 1
+
+    return asyncio.run(go())
+
+
 def _run_invariants(args: argparse.Namespace) -> int:
     """Genera gli invarianti da verificare per un contratto (classe + capability)."""
     from scout.chains.rpc import JsonRpc
@@ -606,6 +690,16 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--chain", default="ethereum", choices=sorted(CHAINS))
     t.add_argument("--block", type=int, default=None, help="blocco (default: latest)")
     t.set_defaults(func=_run_tvl)
+
+    tg = sub.add_parser("target", help="ispezione mirata di un indirizzo: presenza multi-chain, "
+                                       "proxy (slot EIP-1967/beacon/1822), ABI, view (read-only)")
+    tg.add_argument("--address", required=True, help="indirizzo del contratto da ispezionare")
+    tg.add_argument("--chain", default=None, choices=sorted(CHAINS),
+                    help="una chain specifica; se assente le prova tutte (ethereum,base,arbitrum,"
+                         "optimism,polygon,bsc) e riporta dove c'e' codice")
+    tg.add_argument("--block", type=int, default=None, help="blocco (default: latest)")
+    tg.add_argument("--out", default=None, help="scrive il record JSON dell'ispezione su file")
+    tg.set_defaults(func=_run_target)
 
     fb = sub.add_parser("feedback", help="registra un feedback e calibra la confidence per regola")
     fb.add_argument("--store", default="out/feedback.jsonl", help="store JSONL append-only")
