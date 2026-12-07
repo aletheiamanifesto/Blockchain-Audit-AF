@@ -214,8 +214,11 @@ def analyze_deployment(
     primary = max(signals, key=lambda s: _rank.get(s.severity.value, 0)).rule_id
 
     # TVL non misurato: known=False (default). 'zero dollari' e 'non misurato' restano
-    # distinti, e lo score usa un fattore neutro dichiarato invece di "TVL $0".
-    tvl = tvl or Tvl(usd_estimate=0.0, known=False, confidence="none", method="none")
+    # distinti, e lo score usa un fattore neutro dichiarato invece di "TVL $0". reason
+    # sempre valorizzato quando known=False: niente 0.0 silenzioso.
+    tvl = tvl or Tvl(usd_estimate=0.0, known=False, confidence="none", method="none",
+                     reason="TVL non richiesto per questo run (snapshot saldi non eseguito): "
+                            "fattore neutro nello score, non zero dollari")
     cap = detect_value_profile(disasm)   # potenziale d'impatto dal codice (indip. dai fondi)
     age = max(0.0, time.time() - int(timestamp_hex, 16))
     score: Score = score_finding(

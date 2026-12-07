@@ -87,6 +87,19 @@
           "default": null,
           "title": "Detail"
         },
+        "probe": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probe"
+        },
         "status": {
           "enum": [
             "unconfirmed",
@@ -1180,6 +1193,18 @@
           "title": "Method",
           "type": "string"
         },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
         "usd_estimate": {
           "title": "Usd Estimate",
           "type": "number"
@@ -1214,6 +1239,29 @@
     }
   },
   "properties": {
+    "capability": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Capability"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "capability_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Capability Reason"
+    },
     "chain": {
       "$ref": "#/$defs/ChainRef"
     },
@@ -1267,7 +1315,7 @@
       "type": "integer"
     },
     "schema": {
-      "default": "scout.finding.v1.2",
+      "default": "scout.finding.v1.3",
       "title": "Schema",
       "type": "string"
     },

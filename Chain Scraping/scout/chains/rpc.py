@@ -15,10 +15,11 @@ import httpx
 
 
 class RpcError(RuntimeError):
-    def __init__(self, code: int, message: str, method: str = ""):
+    def __init__(self, code: int, message: str, method: str = "", data: Any = None):
         super().__init__(f"rpc {method} -> {code}: {message}")
         self.code = code
         self.message = message
+        self.data = data  # per eth_call: i byte del revert (0x08c379a0...), evidenza
 
 
 class JsonRpc:
@@ -74,7 +75,8 @@ class JsonRpc:
         body = {"jsonrpc": "2.0", "id": next(self._ids), "method": method, "params": params or []}
         data = await self._post(body)
         if "error" in data:
-            raise RpcError(data["error"].get("code", -1), data["error"].get("message", ""), method)
+            err = data["error"]
+            raise RpcError(err.get("code", -1), err.get("message", ""), method, err.get("data"))
         return data.get("result")
 
     async def batch(self, calls: list[tuple[str, list[Any]]]) -> list[Any]:

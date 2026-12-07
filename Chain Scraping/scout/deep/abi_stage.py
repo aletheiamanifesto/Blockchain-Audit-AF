@@ -30,6 +30,26 @@ _NOOP: Callable[[str], None] = lambda _msg: None
 _SURFACE_LIMIT = 40
 
 
+def finding_capability(signals: list) -> tuple[Any, str | None]:
+    """Capability a livello finding = quella del segnale della REGOLA PRIMARIA
+    (severita' massima; riusa primary_rule_from_signals, come lo store). Se quel
+    segnale non ha capability, (None, motivo non vuoto). Niente stringa vuota.
+    """
+    from scout.calibration import primary_rule_from_signals
+
+    if not signals:
+        return None, "nessun segnale nel finding"
+    dumped = [s.model_dump(mode="json") for s in signals]
+    primary_rule = primary_rule_from_signals(dumped)
+    primary = next((s for s in signals if s.rule_id == primary_rule), signals[0])
+    if primary.capability is not None:
+        return primary.capability, None
+    if primary.capability_reason:
+        return None, primary.capability_reason
+    return None, (f"nessuna capability per la regola primaria {primary.rule_id} "
+                  f"(ABI non ancora recuperata o regola senza template)")
+
+
 def _analysis_target(finding: Finding) -> str:
     """L'indirizzo il cui CODICE descrive i segnali del finding.
 
@@ -87,66 +107,55 @@ def enrich_finding_abi(
     """
     addr = finding.contract.address
     target = _analysis_target(finding)
+    new_signals = list(finding.signals)   # invariato nei rami che non arricchiscono
 
     if not evmole_available():
         abi_tf = {"kind": "abi_recovery", "tool": "evmole", "status": "evmole_assente",
                   "note": "installa evmole per il recupero ABI offline"}
-        deep = _merge_deep(finding.deep, abi_tf)
-        return finding.model_copy(update={"deep": deep, "stage": Stage.DEEP,
-                                          "revision": finding.revision + 1})
-
-    code = runtime
-    if code is None:
-        if not rpc_url:
+    else:
+        code = runtime
+        abi_tf = None
+        if code is None and not rpc_url:
             abi_tf = {"kind": "abi_recovery", "tool": "evmole", "status": "no_bytecode",
                       "note": "nessun bytecode passato e nessun RPC per il recupero"}
-            deep = _merge_deep(finding.deep, abi_tf)
-            return finding.model_copy(update={"deep": deep, "stage": Stage.DEEP,
-                                              "revision": finding.revision + 1})
-        try:
-            if target != addr:
-                on_event(f"[abi] {addr}: codice all'implementazione {target}")
-            on_event(f"[abi] {addr}: eth_getCode...")
-            code = fetch_runtime(target, rpc_url)
-        except Exception as exc:  # noqa: BLE001
-            abi_tf = {"kind": "abi_recovery", "tool": "evmole", "status": "fetch_error",
-                      "error": str(exc)[:200]}
-            deep = _merge_deep(finding.deep, abi_tf)
-            return finding.model_copy(update={"deep": deep, "stage": Stage.DEEP,
-                                              "revision": finding.revision + 1})
+        elif code is None:
+            try:
+                if target != addr:
+                    on_event(f"[abi] {addr}: codice all'implementazione {target}")
+                on_event(f"[abi] {addr}: eth_getCode...")
+                code = fetch_runtime(target, rpc_url)
+            except Exception as exc:  # noqa: BLE001
+                abi_tf = {"kind": "abi_recovery", "tool": "evmole", "status": "fetch_error",
+                          "error": str(exc)[:200]}
+        if abi_tf is None:
+            funcs = recover_abi(code)
+            if not funcs:
+                abi_tf = {"kind": "abi_recovery", "tool": "evmole", "status": "no_functions",
+                          "note": "nessuna funzione dispatchata (EOA, bytecode vuoto o non standard)"}
+            else:
+                new_signals, stats = enrich_signals(finding.signals, funcs)
+                named = sum(1 for f in funcs if f.name)
+                abi_tf = {
+                    "kind": "abi_recovery", "tool": "evmole", "status": "ok",
+                    "address_analyzed": target,
+                    "functions": stats.functions_recovered, "named": named,
+                    "signals_enriched": stats.signals_enriched,
+                    "selectors_matched": stats.selectors_matched,
+                    "callable_surface": callable_surface(funcs, limit=_SURFACE_LIMIT),
+                    "surface_truncated": len(funcs) > _SURFACE_LIMIT,
+                }
+                if stats.unresolved:
+                    abi_tf["unresolved_signatures"] = sorted(set(stats.unresolved))[:10]
+                on_event(f"[abi] {addr}: {stats.functions_recovered} funzioni "
+                         f"({named} note), {stats.signals_enriched} segnali resi chiamabili")
 
-    funcs = recover_abi(code)
-    if not funcs:
-        abi_tf = {"kind": "abi_recovery", "tool": "evmole", "status": "no_functions",
-                  "note": "nessuna funzione dispatchata (EOA, bytecode vuoto o non standard)"}
-        deep = _merge_deep(finding.deep, abi_tf)
-        return finding.model_copy(update={"deep": deep, "stage": Stage.DEEP,
-                                          "revision": finding.revision + 1})
-
-    new_signals, stats = enrich_signals(finding.signals, funcs)
-    named = sum(1 for f in funcs if f.name)
-    abi_tf = {
-        "kind": "abi_recovery",
-        "tool": "evmole",
-        "status": "ok",
-        "address_analyzed": target,
-        "functions": stats.functions_recovered,
-        "named": named,
-        "signals_enriched": stats.signals_enriched,
-        "selectors_matched": stats.selectors_matched,
-        "callable_surface": callable_surface(funcs, limit=_SURFACE_LIMIT),
-        "surface_truncated": len(funcs) > _SURFACE_LIMIT,
-    }
-    if stats.unresolved:
-        # firme citate dai segnali che NON risultano dispatchate nel codice: onesto da dire
-        abi_tf["unresolved_signatures"] = sorted(set(stats.unresolved))[:10]
     deep = _merge_deep(finding.deep, abi_tf)
-    on_event(f"[abi] {addr}: {stats.functions_recovered} funzioni "
-             f"({named} note), {stats.signals_enriched} segnali resi chiamabili")
+    cap, cap_reason = finding_capability(new_signals)
 
     return finding.model_copy(update={
-        "signals": new_signals, "deep": deep, "stage": Stage.DEEP,
-        "revision": finding.revision + 1,
+        "signals": new_signals, "deep": deep,
+        "capability": cap, "capability_reason": cap_reason,
+        "stage": Stage.DEEP, "revision": finding.revision + 1,
     })
 
 

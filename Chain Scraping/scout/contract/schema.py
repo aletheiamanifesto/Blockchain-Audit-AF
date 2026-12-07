@@ -17,7 +17,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "scout.finding.v1.2"  # v1.2: capability + function_source + tvl.known (additivi)
+SCHEMA_VERSION = "scout.finding.v1.3"  # v1.3: capability a livello finding + tvl.reason + confirm.probe (additivi)
+# v1.2: capability + function_source + tvl.known (additivi)
 # v1.1: aggiunto effective_risk (additivo, nullable)
 RULE_SET_VERSION = "2026.12.1"
 
@@ -122,10 +123,14 @@ class CapGuard(_Base):
 
 
 class CapConfirm(_Base):
-    # offline (ABI dal bytecode) resta "unconfirmed"; confirmed/refuted li scrive
-    # solo la conferma dinamica (PoC su fork), non questo stadio
+    # offline (ABI dal bytecode) resta "unconfirmed". La sonda eth_call (read-only, da un
+    # EOA senza ruoli) puo' promuoverlo: refuted se una guardia di auth blocca, confirmed
+    # se nessuna guardia rifiuta il chiamante. La conferma PIENA (exploit) resta il PoC su fork.
     status: Literal["unconfirmed", "confirmed", "refuted"]
     detail: str | None = None
+    probe: dict | None = None
+    """Record della sonda on-chain quando presente: {from, calldata, block, result|revert}.
+    read-only: nessuna transazione, nessun gas, nessuna chiave. null se non sondato."""
 
 
 class CapEntry(_Base):
@@ -177,6 +182,9 @@ class Tvl(_Base):
     known: bool = False
     """False = NON misurato (usd_estimate non significativo, fattore neutro nello score).
     True = misurato col `method` indicato. Distingue 'zero dollari' da 'non misurato'."""
+    reason: str | None = None
+    """Quando known=False: PERCHE' non e' stato misurato (RPC giu', non richiesto, non
+    misurabile). Mai vuoto se known=False; null se known=True. Niente 0.0 senza etichetta."""
     confidence: Confidence = Confidence.NONE
     method: Literal[
         "receipt_transfers+multicall", "pair_reserves", "balance_snapshot", "none"
@@ -342,6 +350,13 @@ class Finding(_Base):
     chain: ChainRef
     contract: ContractRef
     signals: list[Signal] = Field(default_factory=list)
+    capability: Capability | None = None
+    """Capability del finding = quella del segnale della REGOLA PRIMARIA (severita'
+    massima). Comodita' a livello finding: chi legge sa subito se e' azionabile senza
+    scorrere i segnali. Il dettaglio per-segnale resta in `signals[].capability`."""
+    capability_reason: str | None = None
+    """Perche' capability a livello finding e' null. Mai vuoto quando capability e' null
+    dopo il deep; null se capability c'e'."""
     tvl: Tvl
     score: Score
     dedup: DedupInfo

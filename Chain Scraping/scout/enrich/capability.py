@@ -59,10 +59,6 @@ TEMPLATES: dict[str, _Template] = {
     "R12_UNPROTECTED_BURN": _Template(
         "burn", "hole", "persistent",
         "burn senza controllo su msg.sender: distruzione arbitraria/desync contabile"),
-    "R13_SPOT_PRICE_ORACLE": _Template(
-        "arbitrary_call", "expr", "race",
-        "prezzo da reserve/quote spot manipolabili (flash-loan) entro una tx",
-        base_guard="weak"),
     "R14_CALLBACK_REENTRANCY_MINT": _Template(
         "mint", "hole", "race",
         "mint raggiungibile durante un callback (reentrancy) senza guardia"),
@@ -82,6 +78,9 @@ _NO_TEMPLATE_REASON: dict[str, str] = {
         "presenza opcode SELFDESTRUCT: segnale di routing, non effetto chiamabile (vedi R08)",
     "R05_TX_ORIGIN":
         "tx.origin e' un anti-pattern di autorizzazione, non un effetto",
+    "R13_SPOT_PRICE_ORACLE":
+        "segnala una CHIAMATA esterna a un oracolo spot (getReserves/quote), non una "
+        "funzione dispatchata: nessuna entry ABI, la capability non e' derivabile dal bytecode",
     "R11_DONATION_MANIPULABLE_RATE":
         "manipolazione economica del tasso (donation): non un effetto su un singolo selettore",
 }
@@ -128,12 +127,24 @@ def derive_capability(
     rule = signal.rule_id
     tmpl = TEMPLATES.get(rule)
     if tmpl is None:
-        reason = _NO_TEMPLATE_REASON.get(rule, f"nessun template di capability per {rule}")
-        return None, reason
+        # sempre non vuoto E cita SEMPRE la regola (prefisso rule_id): motivo specifico
+        # se noto, altrimenti uno costruito che dice cosa mancherebbe per un template.
+        detail = _NO_TEMPLATE_REASON.get(rule)
+        if detail:
+            return None, f"{rule}: {detail}"
+        return None, (
+            f"nessun template di capability per {rule}: la regola non mappa a un effetto "
+            f"su un singolo selettore (servirebbe effect+source+time_class definiti)"
+        )
 
     if abi_fn is None:
-        return None, (f"ABI non recuperata per {rule}: selettore non confermato nel "
-                      f"bytecode (nessuna entry chiamabile)")
+        ev = signal.evidence if isinstance(signal.evidence, dict) else {}
+        names = bool(signal.function) or bool(ev.get("functions"))
+        if names:
+            return None, (f"ABI non confermata per {rule}: il selettore della funzione "
+                          f"citata non risulta dispatchato nel bytecode (nessuna entry)")
+        return None, (f"ABI non derivabile per {rule}: il segnale non nomina una funzione "
+                      f"dispatchata (nessun selettore da confermare, nessuna entry)")
 
     cap = Capability(
         rule_id=rule,

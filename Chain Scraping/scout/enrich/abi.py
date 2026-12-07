@@ -64,6 +64,22 @@ _ERC_COMMON: dict[int, str] = {
     0x52D1902D: "proxiableUUID()",
 }
 
+# Periphery DEX comune (Uniswap V3 / Slipstream NFT position manager & router):
+# selettori canonici e stabili tra i fork (il selettore = keccak(firma), quindi un'entry
+# qui nomina SOLO le funzioni che il bytecode espone davvero). Resi leggibili nel
+# `target`/deep senza inventare nulla: niente qui tocca il giudizio, solo il nome.
+_PERIPHERY_SELECTORS: dict[int, str] = {
+    0xC45A0155: "factory()",
+    0xAC9650D8: "multicall(bytes[])",
+    0x49404B7C: "unwrapWETH9(uint256,address)",
+    0x12210E8A: "refundETH()",
+    0xDF2AB5BB: "sweepToken(address,uint256,address)",
+    0xFC6F7865: "collect((uint256,address,uint128,uint128))",
+    0x99FBAB88: "positions(uint256)",
+    0x0C49CCBE: "decreaseLiquidity((uint256,uint128,uint256,uint256,uint256))",
+    0x219F5D17: "increaseLiquidity((uint256,uint256,uint256,uint256,uint256,uint256))",
+}
+
 
 def _merge(*tables: dict[int, str]) -> dict[int, str]:
     out: dict[int, str] = {}
@@ -76,6 +92,7 @@ def _merge(*tables: dict[int, str]) -> dict[int, str]:
 # prime, poi gli standard ERC: una collisione (rarissima) tiene la prima vista.
 KNOWN_SELECTORS: dict[int, str] = _merge(
     _ERC_COMMON,
+    _PERIPHERY_SELECTORS,
     RATE_FN_SELECTORS,
     _SPOT_ORACLE_CALLS,
     OWNER_SETTERS,
