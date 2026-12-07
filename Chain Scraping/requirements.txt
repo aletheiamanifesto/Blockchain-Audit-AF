@@ -4,6 +4,7 @@ httpx>=0.27
 eth-utils>=4.0
 eth-hash[pycryptodome]>=0.6
 pydantic>=2.6
-# Percorso B: recupero ABI/selettori dal bytecode per i contratti NON verificati
-# (usato dal deep stage via baaf.collector.bytecode). Leggero, backed da Rust.
-evmole>=0.7
+# Recupero ABI/selettori dal bytecode: deep stage OFFLINE (scout/enrich/abi.py,
+# scout/deep/abi_stage.py) e percorso B del motore baaf. API `contract_info(...)`
+# con selectors/arguments/state_mutability (verificata su 0.10.x). Rust, nessuna rete.
+evmole>=0.10

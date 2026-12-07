@@ -161,18 +161,40 @@ def _run_serve(args: argparse.Namespace) -> int:
 
 
 def _run_deep(args: argparse.Namespace) -> int:
-    from scout.deep import DeepConfig, baaf_available, run_deep_many
-
-    if not baaf_available():
-        print("baaf non importabile: verifica che <repo>/src sia presente.", file=sys.stderr)
-        return 2
+    from scout.deep import (
+        DeepConfig,
+        baaf_diagnostic,
+        enrich_many_abi,
+        run_deep_many,
+    )
 
     src = Path(args.inp)
     findings = [Finding.model_validate_json(line) for line in src.read_text().splitlines() if line.strip()]
     rpc_map = {name: c.rpc_url for name, c in CHAINS.items()}
-    cfg = DeepConfig(static_only=args.static, rpc_map=rpc_map, on_event=print)
 
-    enriched = run_deep_many(findings, cfg, budget=args.budget)
+    abi_tally: dict[str, int] = {}
+    enriched = findings
+
+    # 1. ABI offline (evmole): sempre, a prescindere da baaf. Trasforma i finding
+    #    da "sospetto" a "chiamabile" (selettore, firma, mutabilita'). Un eth_getCode
+    #    per contratto, nessun costo.
+    if not args.no_abi:
+        print("[deep] recupero ABI offline (evmole)...")
+        enriched, abi_tally = enrich_many_abi(enriched, rpc_map=rpc_map, on_event=print)
+
+    # 2. motore baaf (fork/source/LLM): solo se davvero disponibile e non --abi-only.
+    baaf_ok, baaf_msg = baaf_diagnostic()
+    ran_baaf = False
+    if args.abi_only:
+        print("[deep] --abi-only: salto il motore baaf (fork/source).")
+    elif not baaf_ok:
+        # NON piu' il messaggio fuorviante "verifica che <repo>/src sia presente":
+        # diciamo esattamente cosa manca, e che l'ABI offline e' comunque fatto.
+        print(f"[deep] motore baaf non eseguito: {baaf_msg}", file=sys.stderr)
+    else:
+        cfg = DeepConfig(static_only=args.static, rpc_map=rpc_map, on_event=print)
+        enriched = run_deep_many(enriched, cfg, budget=args.budget)
+        ran_baaf = True
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -182,17 +204,25 @@ def _run_deep(args: argparse.Namespace) -> int:
     by_status: dict[str, int] = {}
     confirmed = 0
     promoted = 0
+    enriched_signals = 0
     for f in deepened:
         by_status[f.deep.status] = by_status.get(f.deep.status, 0) + 1
         if any(tf.get("kind") == "confirmed_poc" for tf in f.deep.tool_findings):
             confirmed += 1
+        for tf in f.deep.tool_findings:
+            if tf.get("kind") == "abi_recovery":
+                enriched_signals += int(tf.get("signals_enriched", 0) or 0)
         if f.score.bucket == Bucket.ALERT:
             promoted += 1
     print(f"\nin               {len(findings)} finding")
-    print(f"deep eseguito    {len(deepened)}  (bucket DEEP/ALERT)")
-    print(f"status           " + ", ".join(f"{k}={v}" for k, v in sorted(by_status.items())) or "-")
-    print(f"PoC confermati   {confirmed}")
-    print(f"bucket ALERT     {promoted}")
+    print(f"deep toccati     {len(deepened)}  (bucket DEEP/ALERT)")
+    if not args.no_abi:
+        print(f"ABI offline      " + (", ".join(f"{k}={v}" for k, v in sorted(abi_tally.items())) or "-"))
+        print(f"segnali chiamabili {enriched_signals}")
+    print(f"status           " + (", ".join(f"{k}={v}" for k, v in sorted(by_status.items())) or "-"))
+    if ran_baaf:
+        print(f"PoC confermati   {confirmed}")
+        print(f"bucket ALERT     {promoted}")
     print(f"out              {out}")
     return 0
 
@@ -370,24 +400,31 @@ def _run_source(args: argparse.Namespace) -> int:
 
 def _run_chains(args: argparse.Namespace) -> int:
     """Matrice di copertura: fast path (scout) x deep stage (baaf famiglia motore)."""
-    from scout.deep import BAAF_CHAIN_MAP, baaf_available
+    from scout.deep import BAAF_CHAIN_MAP, baaf_diagnostic
+    from scout.enrich.abi import evmole_available
 
-    baaf_ok = baaf_available()
+    baaf_ok, baaf_msg = baaf_diagnostic()
+    abi_ok = evmole_available()
     registry = {}
     if baaf_ok:
         from baaf.chains import REGISTRY
         registry = REGISTRY
 
-    print(f"{'chain':<12} {'id':>7}  {'fast':<5} {'deep':<6} {'famiglia':<8} {'rpc'}")
-    print("-" * 78)
+    # colonna `abi`: il recupero ABI offline (evmole) non dipende da baaf, quindi vale
+    # su OGNI chain se evmole c'e' (serve solo un eth_getCode).
+    print(f"{'chain':<12} {'id':>7}  {'fast':<5} {'abi':<5} {'deep':<6} {'famiglia':<8} {'rpc'}")
+    print("-" * 84)
     for name, c in CHAINS.items():
         baaf_key = BAAF_CHAIN_MAP.get(name, name)
         rc = registry.get(name) or registry.get(baaf_key)
         fam = rc.family.value if rc else "?"
         deep = "si" if (rc and rc.supported) else ("statica" if baaf_ok else "no")
-        print(f"{name:<12} {c.id:>7}  {'si':<5} {deep:<6} {fam:<8} {c.rpc_url}")
+        abi = "si" if abi_ok else "no"
+        print(f"{name:<12} {c.id:>7}  {'si':<5} {abi:<5} {deep:<6} {fam:<8} {c.rpc_url}")
+    if not abi_ok:
+        print("\n(evmole assente: colonna abi = no; `pip install evmole` per il recupero ABI offline)")
     if not baaf_ok:
-        print("\n(baaf non importabile: colonna deep non valutabile)")
+        print(f"\n(colonna deep (fork/source) non valutabile: {baaf_msg})")
     return 0
 
 
@@ -541,11 +578,15 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--port", type=int, default=8000)
     sv.set_defaults(func=_run_serve)
 
-    d = sub.add_parser("deep", help="arricchisce un jsonl di finding col deep stage (offline)")
+    d = sub.add_parser("deep", help="arricchisce un jsonl di finding col deep stage")
     d.add_argument("--in", dest="inp", required=True, help="findings.jsonl prodotto dal fast path")
     d.add_argument("--out", default="out/findings.deep.jsonl")
     d.add_argument("--budget", type=int, default=None, help="max analisi profonde (le piu' severe prima)")
     d.add_argument("--static", action="store_true", help="solo statica+piano (niente LLM/PoC)")
+    d.add_argument("--abi-only", action="store_true",
+                   help="solo recupero ABI offline (evmole): salta il motore baaf (fork/source/LLM)")
+    d.add_argument("--no-abi", action="store_true",
+                   help="salta il recupero ABI offline (solo motore baaf, se disponibile)")
     d.set_defaults(func=_run_deep)
 
     c = sub.add_parser("chains", help="matrice di copertura fast path x deep stage")

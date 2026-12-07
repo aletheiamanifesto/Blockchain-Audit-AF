@@ -77,7 +77,30 @@ finding. Caricati nello store via `store_sink`: **1.562 finding unici** (il dedu
 `finding_id` ha fatto l'upsert; 1.738 eventi in outbox). L'API ha servito 1.562 finding,
 `?bucket=alert` → 66, `GET /findings/{id}` e `POST /feedback` ok. Il cerchio gira.
 
-## 6. Confine
+## 6. Deep stage offline: ABI dal bytecode (evmole)
+
+Il fast path nomina una condizione con una firma nota (es. `transferFrom` con `from`
+arbitrario). Il deep stage la rende **chiamabile** ricostruendo l'ABI dal bytecode
+già on-chain, con [evmole](https://github.com/cdump/evmole): per ogni selettore
+dispatchato ricava argomenti e mutabilità (`payable`/`view`/`nonpayable`).
+
+```bash
+# solo recupero ABI offline: niente baaf, niente chiavi, un eth_getCode per contratto
+python -m scout.cli deep --in out/pick.jsonl --out out/pick.deep.jsonl --abi-only
+```
+
+Ogni segnale esce con `selector` valorizzato ed `evidence.abi` (`[{selector, signature,
+arguments, state_mutability}]`, fonte `evmole`); il `deep.tool_findings` porta un blocco
+`abi_recovery` con la superficie chiamabile. Le funzioni **non note** alle tabelle
+(custom) restano chiamabili lo stesso: selettore e tipi vengono dal codice, il nome resta
+`null`. È il passo che trasforma un finding da *sospetto* a *chiamabile*, a costo zero.
+
+Senza `--abi-only`, dopo l'ABI gira anche il motore `baaf` (fork/source/PoC) **se
+installato**. Se non lo è, `deep` non si ferma né mente: dice esattamente cosa manca
+(es. `manca la dipendenza 'web3'` — non "verifica che `src` sia presente") ed emette
+comunque l'output arricchito dall'ABI. Con `--no-abi` si salta il passo ABI.
+
+## 7. Confine
 
 scout è **read-only** sulla chain: scopre e classifica. La conferma dinamica di una
 vulnerabilità (PoC su **fork** anvil) gira solo su indirizzi in-scope e **mai** contro

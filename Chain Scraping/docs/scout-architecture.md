@@ -14,9 +14,13 @@ Versione documento: 1.0 — rule set `2026.12.1`
 > **implementato**: `store/` (SQLAlchemy, sqlite+postgres, migrazioni alembic), `emit/`
 > (outbox + Redis Streams + dedup a 3 livelli), `api/` (FastAPI read-only + feedback). Il
 > ciclo end-to-end (scrape → store → API → feedback → calibrazione) è descritto in
-> **[`docs/service.md`](service.md)**. Non esiste `docker/`; i test girano senza docker
-> (`SCOUT_STORE=sqlite` + fakeredis). Le fasi *executor/exit-route/profittabilità* NON
-> sono implementate per scelta: scout resta **read-only, detection + report**.
+> **[`docs/service.md`](service.md)**. Il **deep stage** ha due passi: (1) recupero ABI
+> *offline* dal bytecode via **evmole** (`deep/abi_stage.py` + `enrich/abi.py`) che riempie
+> selettore, firma e mutabilità di ogni segnale — gira senza `baaf`, senza chiavi, con un
+> solo `eth_getCode`; (2) il motore `baaf` (fork/source/PoC) quando è installato e
+> disponibile. Non esiste `docker/`; i test girano senza docker (`SCOUT_STORE=sqlite`
+> + fakeredis). Le fasi *executor/exit-route/profittabilità* NON sono implementate per
+> scelta: scout resta **read-only, detection + report**.
 
 ---
 

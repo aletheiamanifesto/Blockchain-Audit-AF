@@ -71,6 +71,45 @@ def baaf_available() -> bool:
         return False
 
 
+# dipendenze runtime del motore deep `baaf` (non di scout): la loro assenza NON e'
+# un problema di percorso. Serve a dare un messaggio onesto invece di "src assente".
+_BAAF_RUNTIME_DEPS = ("web3", "anthropic", "rich", "typer", "dotenv")
+
+
+def baaf_diagnostic() -> tuple[bool, str]:
+    """(disponibile, messaggio). Distingue i due fallimenti che sembravano uno solo:
+
+    - `<repo>/src` assente o pacchetto baaf non trovato  -> problema di PERCORSO;
+    - baaf c'e' ma importa web3/anthropic/rich/typer/dotenv che mancano nel venv
+      -> problema di DIPENDENZE (il percorso e' giusto).
+
+    Il recupero ABI offline (evmole) gira comunque: lo diciamo, cosi' l'utente sa
+    che `deep` resta utile anche senza il motore pesante.
+    """
+    _ensure_baaf_importable()
+    src = _repo_root() / "src"
+    try:
+        import baaf.pipeline  # noqa: F401
+        return True, "baaf disponibile"
+    except ModuleNotFoundError as exc:
+        missing = exc.name or "?"
+        if not src.is_dir():
+            return False, (f"baaf non importabile: {src} assente "
+                           f"(il pacchetto baaf non e' nel repo).")
+        if missing == "baaf" or missing.startswith("baaf"):
+            return False, (f"baaf non importabile: pacchetto baaf non trovato sotto {src} "
+                           f"(manca il modulo '{missing}').")
+        hint = "web3, anthropic, rich, typer, python-dotenv" \
+            if missing in _BAAF_RUNTIME_DEPS else missing
+        return False, (
+            f"baaf e' presente ({src}) ma manca la dipendenza '{missing}'. "
+            f"Non e' un problema di percorso: installa i requisiti del motore deep "
+            f"({hint}) nel venv. Il recupero ABI offline (evmole) gira comunque."
+        )
+    except Exception as exc:  # noqa: BLE001
+        return False, f"baaf non importabile: {type(exc).__name__}: {exc}"
+
+
 @dataclass
 class DeepConfig:
     """Parametri del deep stage."""
