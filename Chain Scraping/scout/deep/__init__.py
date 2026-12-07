@@ -15,11 +15,13 @@ from typing import Awaitable, Callable
 
 from scout.contract.schema import Finding
 
+from .abi_stage import enrich_finding_abi, enrich_many_abi, fetch_runtime
 from .bridge import (
     BAAF_CHAIN_MAP,
     DEEP_BUCKETS,
     DeepConfig,
     baaf_available,
+    baaf_diagnostic,
     run_deep,
     run_deep_many,
     should_deep,
@@ -30,10 +32,14 @@ __all__ = [
     "DEEP_BUCKETS",
     "DeepConfig",
     "baaf_available",
+    "baaf_diagnostic",
     "run_deep",
     "run_deep_many",
     "should_deep",
     "deep_sink",
+    "enrich_finding_abi",
+    "enrich_many_abi",
+    "fetch_runtime",
 ]
 
 

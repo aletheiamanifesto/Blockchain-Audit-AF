@@ -172,3 +172,55 @@ def test_run_deep_many_budget_and_filter(baaf, monkeypatch):
     assert deepened[0].contract.address == "0x3"
     # i non analizzati restano FAST
     assert {f.stage for f in out if f.deep is None} == {Stage.FAST}
+
+
+# --- diagnostica: dipendenza mancante != percorso mancante ------------------ #
+def test_baaf_diagnostic_distingue_dipendenza_da_percorso(monkeypatch):
+    """Il messaggio deve dire 'manca la dipendenza X', non 'verifica che src sia presente',
+    quando src c'e' ma l'import fallisce per una dipendenza del motore (es. web3)."""
+    import builtins
+
+    from scout.deep import bridge
+
+    # src esiste (percorso giusto): lo garantiamo puntando a una dir reale
+    monkeypatch.setattr(bridge, "_repo_root", lambda: bridge.Path("/"))  # "/" esiste, "/src" no di norma
+    monkeypatch.setattr(bridge, "_ensure_baaf_importable", lambda: None)
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *a, **k):
+        if name == "baaf.pipeline" or name == "baaf":
+            raise ModuleNotFoundError("No module named 'web3'", name="web3")
+        return real_import(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    # forziamo src presente
+    monkeypatch.setattr(bridge.Path, "is_dir", lambda self: True)
+
+    ok, msg = bridge.baaf_diagnostic()
+    assert ok is False
+    assert "web3" in msg
+    assert "dipendenza" in msg.lower()
+    assert "src sia presente" not in msg  # mai piu' il messaggio fuorviante
+    assert "evmole" in msg.lower()  # dice che l'ABI offline gira comunque
+
+
+def test_baaf_diagnostic_percorso_assente(monkeypatch):
+    import builtins
+
+    from scout.deep import bridge
+
+    monkeypatch.setattr(bridge, "_ensure_baaf_importable", lambda: None)
+    monkeypatch.setattr(bridge.Path, "is_dir", lambda self: False)  # src assente
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *a, **k):
+        if name.startswith("baaf"):
+            raise ModuleNotFoundError("No module named 'baaf'", name="baaf")
+        return real_import(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    ok, msg = bridge.baaf_diagnostic()
+    assert ok is False
+    assert "assente" in msg.lower()
