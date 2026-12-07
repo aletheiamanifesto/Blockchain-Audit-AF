@@ -72,6 +72,8 @@ ALWAYS_ALERT_RULES = {
 class ScoreInput:
     signals: list[Signal]
     tvl_usd: float
+    tvl_known: bool = False
+    """False = TVL non misurato: lo score usa un fattore neutro DICHIARATO (non 'TVL $0')."""
     tvl_confidence: str = "none"
     exploitability: str = "permissionless"
     age_seconds: float = 0.0
@@ -153,8 +155,12 @@ def score_finding(inp: ScoreInput) -> Score:
     amp = max(tvl, cap)
     if amp == cap and cap > tvl:
         amp_note = f"value_profile: {inp.value_profile_label or 'codice di valore'} (x{cap})"
-    else:
+    elif inp.tvl_known:
         amp_note = f"TVL ${inp.tvl_usd:,.0f} (x{tvl})"
+    else:
+        # TVL non misurato: fattore neutro esplicito, non "TVL $0" (che confonde
+        # 'zero dollari' con 'non misurato').
+        amp_note = f"TVL non misurato, fattore neutro (x{tvl})"
     expl = EXPLOITABILITY.get(inp.exploitability, 1.0)
     fresh = freshness_factor(inp.age_seconds)
     pen, pen_notes = penalties(inp)

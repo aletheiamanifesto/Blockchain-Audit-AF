@@ -131,6 +131,7 @@ async def estimate_tvl(chain: EvmChain, address: str, block: int | None = None) 
 
     return Tvl(
         usd_estimate=round(usd, 2),
+        known=True,                 # misurato con balance_snapshot (anche se risulta 0$)
         confidence=confidence,
         method="balance_snapshot",
         assets=assets,

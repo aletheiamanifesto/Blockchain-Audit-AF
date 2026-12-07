@@ -155,20 +155,36 @@ def enrich_many_abi(
     *,
     rpc_map: dict[str, str] | None = None,
     only_buckets: bool = True,
+    force_rules: set[str] | None = None,
     on_event: Callable[[str], None] = _NOOP,
 ) -> tuple[list[Finding], dict[str, int]]:
     """Recupero ABI offline su una lista. `rpc_map`: nome chain -> RPC per eth_getCode.
 
-    only_buckets=True limita ai bucket DEEP/ALERT (come il deep stage). Ritorna la
-    lista completa (i non toccati invariati) + un contatore di esiti per status.
+    only_buckets=True limita ai bucket DEEP/ALERT (come il deep stage). `force_rules`
+    forza l'arricchimento di QUALSIASI finding che abbia un segnale con uno di quei
+    rule_id, a prescindere dal bucket (es. R14: alto valore ma spesso fuori DEEP/ALERT).
+    Ritorna la lista completa (i non toccati invariati) + un contatore di esiti per status.
     """
     from scout.deep.bridge import should_deep
 
     rpc_map = rpc_map or {}
+    force_rules = force_rules or set()
+
+    def _is_forced(f: Finding) -> bool:
+        # match per codice corto (R06) o id completo (R06_UNPROTECTED_UPGRADE): l'utente
+        # scrive "R14,R01,R16,R06", i rule_id sono "R06_UNPROTECTED_UPGRADE" ecc.
+        if not force_rules:
+            return False
+        for s in f.signals:
+            if s.rule_id in force_rules or s.rule_id.split("_", 1)[0] in force_rules:
+                return True
+        return False
+
     tally: dict[str, int] = {}
     out: list[Finding] = []
     for f in findings:
-        if only_buckets and not should_deep(f):
+        forced = _is_forced(f)
+        if only_buckets and not should_deep(f) and not forced:
             out.append(f)
             continue
         rpc = rpc_map.get(f.chain.name)

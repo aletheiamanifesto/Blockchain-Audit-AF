@@ -73,6 +73,229 @@
       "title": "Bucket",
       "type": "string"
     },
+    "CapConfirm": {
+      "properties": {
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "status": {
+          "enum": [
+            "unconfirmed",
+            "confirmed",
+            "refuted"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "CapConfirm",
+      "type": "object"
+    },
+    "CapEffect": {
+      "properties": {
+        "amount": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Amount"
+        },
+        "kind": {
+          "enum": [
+            "pull",
+            "mint",
+            "burn",
+            "upgrade",
+            "selfdestruct",
+            "arbitrary_call"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CapEffect",
+      "type": "object"
+    },
+    "CapEntry": {
+      "properties": {
+        "args": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Args",
+          "type": "array"
+        },
+        "mutability": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mutability"
+        },
+        "selector": {
+          "title": "Selector",
+          "type": "string"
+        },
+        "signature": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signature"
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "title": "CapEntry",
+      "type": "object"
+    },
+    "CapGuard": {
+      "properties": {
+        "evidence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence"
+        },
+        "status": {
+          "enum": [
+            "none",
+            "weak",
+            "proven"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "CapGuard",
+      "type": "object"
+    },
+    "CapSource": {
+      "properties": {
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "kind": {
+          "enum": [
+            "hole",
+            "operator",
+            "const",
+            "expr"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CapSource",
+      "type": "object"
+    },
+    "Capability": {
+      "properties": {
+        "confirm": {
+          "$ref": "#/$defs/CapConfirm"
+        },
+        "effect": {
+          "$ref": "#/$defs/CapEffect"
+        },
+        "entry": {
+          "$ref": "#/$defs/CapEntry"
+        },
+        "guard": {
+          "$ref": "#/$defs/CapGuard"
+        },
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CapSource"
+        },
+        "time_class": {
+          "enum": [
+            "race",
+            "persistent",
+            "camp"
+          ],
+          "title": "Time Class",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "effect",
+        "source",
+        "guard",
+        "time_class",
+        "confirm",
+        "entry"
+      ],
+      "title": "Capability",
+      "type": "object"
+    },
     "ChainRef": {
       "properties": {
         "block": {
@@ -824,6 +1047,29 @@
     },
     "Signal": {
       "properties": {
+        "capability": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Capability"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "capability_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Capability Reason"
+        },
         "confidence": {
           "maximum": 1.0,
           "minimum": 0.0,
@@ -846,6 +1092,22 @@
           ],
           "default": null,
           "title": "Function"
+        },
+        "function_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "heuristic",
+                "evmole"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Function Source"
         },
         "rule_id": {
           "title": "Rule Id",
@@ -901,6 +1163,11 @@
         "confidence": {
           "$ref": "#/$defs/Confidence",
           "default": "none"
+        },
+        "known": {
+          "default": false,
+          "title": "Known",
+          "type": "boolean"
         },
         "method": {
           "default": "none",
@@ -1000,7 +1267,7 @@
       "type": "integer"
     },
     "schema": {
-      "default": "scout.finding.v1.1",
+      "default": "scout.finding.v1.2",
       "title": "Schema",
       "type": "string"
     },

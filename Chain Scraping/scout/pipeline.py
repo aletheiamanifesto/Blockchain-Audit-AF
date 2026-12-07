@@ -200,16 +200,29 @@ def analyze_deployment(
     # da' il finding_id stabile per upsert lato consumer.
     if not signals:
         return None
+
+    # provenienza del nome funzione: al fast path e' sempre dedotto dalla tabella
+    # selettori ('heuristic'); il deep stage lo promuove a 'evmole' se conferma il
+    # selettore nell'ABI. Marcarlo qui rende criterio 5 vero anche sui finding fast-only.
+    signals = [
+        s.model_copy(update={"function_source": "heuristic"})
+        if (s.function and s.function_source is None) else s
+        for s in signals
+    ]
+
     _rank = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
     primary = max(signals, key=lambda s: _rank.get(s.severity.value, 0)).rule_id
 
-    tvl = tvl or Tvl(usd_estimate=0.0, confidence="none", method="none")
+    # TVL non misurato: known=False (default). 'zero dollari' e 'non misurato' restano
+    # distinti, e lo score usa un fattore neutro dichiarato invece di "TVL $0".
+    tvl = tvl or Tvl(usd_estimate=0.0, known=False, confidence="none", method="none")
     cap = detect_value_profile(disasm)   # potenziale d'impatto dal codice (indip. dai fondi)
     age = max(0.0, time.time() - int(timestamp_hex, 16))
     score: Score = score_finding(
         ScoreInput(
             signals=signals,
             tvl_usd=tvl.usd_estimate,
+            tvl_known=tvl.known,
             tvl_confidence=tvl.confidence.value,
             exploitability="permissionless",
             age_seconds=age,

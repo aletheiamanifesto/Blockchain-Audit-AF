@@ -100,7 +100,44 @@ installato**. Se non lo è, `deep` non si ferma né mente: dice esattamente cosa
 (es. `manca la dipendenza 'web3'` — non "verifica che `src` sia presente") ed emette
 comunque l'output arricchito dall'ABI. Con `--no-abi` si salta il passo ABI.
 
-## 7. Confine
+## 7. capability: dall'ABI alla descrizione dell'effetto
+
+L'ABI dice *che la funzione è chiamabile*; la **capability** dice *cosa fa e se è
+protetta*. Il deep stage, quando l'ABI c'è, deriva per ogni segnale con template un
+blocco a enum chiusi (`enrich/capability.py`):
+
+```json
+"capability": {
+  "rule_id": "R10_UNPROTECTED_MINT",
+  "effect": {"kind": "mint", "target": null, "amount": null},
+  "source": {"kind": "hole", "detail": "mint senza controllo su msg.sender"},
+  "guard": {"status": "none", "evidence": "nessun controllo su CALLER nel corpo del selettore"},
+  "time_class": "persistent",
+  "confirm": {"status": "unconfirmed", "detail": "PoC su fork non eseguito in questo stadio offline"},
+  "entry": {"selector": "0x40c10f19", "signature": "mint(address,uint256)",
+            "mutability": "nonpayable", "args": ["address", "uint256"]}
+}
+```
+
+Enum: `effect.kind` ∈ pull|mint|burn|upgrade|selfdestruct|arbitrary_call ·
+`source.kind` ∈ hole|operator|const|expr · `guard.status` ∈ none|weak|proven ·
+`time_class` ∈ race|persistent|camp · `confirm.status` ∈ unconfirmed|confirmed|refuted.
+
+Regole d'onestà: `guard` non è **mai** `proven` per default (queste regole scattano
+sull'*assenza* di guardia; UUPS declassato → `weak`); `confirm` resta `unconfirmed`
+(la conferma è il PoC su fork, non questo stadio); `effect.amount` è **null** finché
+non è letto on-chain (mai stimato). Le regole senza template (R03/R04/R05/R11) hanno
+`capability: null` e `capability_reason` esplicito — mai un campo riempito per riempirlo.
+
+Provenienza del nome: `signal.function_source` ∈ `heuristic` (nome dedotto dalla tabella
+selettori del fast path) | `evmole` (selettore **confermato** nell'ABL dal bytecode). La
+calldata si costruisce solo da un selettore `evmole`, mai da un nome `heuristic`.
+
+`--rules R14,R01,R16,R06` forza l'arricchimento (e quindi la capability) sui finding con
+quei `rule_id` a prescindere dal bucket: R14 (ERC-1155 `mint` senza guardia) è alto valore
+ma spesso fuori DEEP/ALERT, e senza `--rules` resterebbe con selettore nullo.
+
+## 8. Confine
 
 scout è **read-only** sulla chain: scopre e classifica. La conferma dinamica di una
 vulnerabilità (PoC su **fork** anvil) gira solo su indirizzi in-scope e **mai** contro
